@@ -60,7 +60,11 @@ The objective of **MedCostPredict** is to deliver a reproducible regression work
 
 Users never enter BMI manually. Both the notebook prediction helper and **MedCostPredict** compute BMI directly from height and weight:
 
-$$\text{BMI} = \frac{\text{weight\_kg}}{(\text{height\_cm} / 100)^2}$$
+$$
+\text{BMI} = \frac{\text{Weight (kg)}}{\left(\text{Height (cm)} / 100\right)^2}
+$$
+
+(`bmi = weight_kg / (height_cm / 100) ** 2`)
 
 ---
 
