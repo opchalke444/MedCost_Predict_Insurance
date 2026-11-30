@@ -281,10 +281,10 @@ def load_model(model_path: str) -> Any:
 def init_default_state() -> None:
     """Initialize form widget defaults once per session."""
     defaults: dict[str, Any] = {
-        "inp_age": 35,
+        "inp_age": 0,
         "ctrl_gender": "Male",
-        "inp_height": 168.0,
-        "inp_weight": 68.0,
+        "inp_height": 0.0,
+        "inp_weight": 0.0,
         "ctrl_diabetes": "No",
         "ctrl_bp": "No",
         "ctrl_heart": "No",
@@ -652,8 +652,24 @@ def inject_custom_css() -> None:
     )
 
 
-def render_bmi_gauge_html(bmi: float, label_text: str) -> str:
+def render_bmi_gauge_html(bmi: float | None, label_text: str) -> str:
     """Build an inline HTML/CSS BMI visual range bar (non-editable)."""
+    if bmi is None:
+        return f"""
+        <div class="mc-bmi-card">
+            <div class="mc-bmi-top">
+                <span class="mc-bmi-title">{label_text}</span>
+                <span class="mc-bmi-title">Enter height &amp; weight to calculate</span>
+            </div>
+            <div class="mc-bmi-track"></div>
+            <div class="mc-bmi-scale">
+                <span>Underweight (&lt;18.5)</span>
+                <span>Normal (18.5–24.9)</span>
+                <span>Overweight (25–29.9)</span>
+                <span>Obese (30+)</span>
+            </div>
+        </div>
+        """
     cat, color = bmi_category(bmi)
     pct = max(2.0, min(98.0, ((bmi - 12.0) / 30.0) * 100.0))
     return f"""
@@ -777,7 +793,7 @@ def render_app() -> None:
                 with p_c1:
                     age = st.number_input(
                         "Age (years)",
-                        min_value=1,
+                        min_value=0,
                         max_value=120,
                         step=1,
                         key="inp_age",
@@ -795,7 +811,7 @@ def render_app() -> None:
                 with p_c3:
                     height_cm = st.number_input(
                         "Height (cm)",
-                        min_value=1.0,
+                        min_value=0.0,
                         max_value=250.0,
                         step=0.5,
                         format="%.1f",
@@ -805,7 +821,7 @@ def render_app() -> None:
                 with p_c4:
                     weight_kg = st.number_input(
                         "Weight (kg)",
-                        min_value=1.0,
+                        min_value=0.0,
                         max_value=300.0,
                         step=0.5,
                         format="%.1f",
@@ -813,7 +829,11 @@ def render_app() -> None:
                         help="Synthetic dataset range: 35.0 to 119.4 kg.",
                     )
 
-                preview_bmi = calculate_bmi(height_cm, weight_kg)
+                preview_bmi = (
+                    calculate_bmi(height_cm, weight_kg)
+                    if (height_cm > 0 and weight_kg > 0)
+                    else None
+                )
                 st.markdown(
                     render_bmi_gauge_html(preview_bmi, "Auto-Calculated BMI (read-only)"),
                     unsafe_allow_html=True,

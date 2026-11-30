@@ -113,6 +113,10 @@ class TestMedCostPredictUI(unittest.TestCase):
         at.run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.metric), 0)
+        self.assertEqual(at.number_input[0].value, 0)
+        self.assertEqual(at.number_input[1].value, 0.0)
+        self.assertEqual(at.number_input[2].value, 0.0)
+        self.assertEqual(at.number_input[3].value, 0)
 
         init_md = "\n".join(m.value for m in at.markdown)
         self.assertIn("MedCostPredict", init_md)
