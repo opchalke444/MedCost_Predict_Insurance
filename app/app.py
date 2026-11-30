@@ -400,6 +400,7 @@ def inject_custom_css() -> None:
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0 !important;
             border-radius: 16px !important;
+            padding: 0.3rem 0.3rem 0.75rem 0.3rem !important;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
@@ -438,8 +439,10 @@ def inject_custom_css() -> None:
         .mc-result-hero {
             background: linear-gradient(145deg, #F0FDFA 0%, #FFFFFF 70%);
             border: 1.5px solid #99F6E4;
-            border-radius: 14px;
-            padding: 1.35rem 1.4rem;
+            border-radius: 16px;
+            padding: 1.4rem 1.5rem;
+            margin-bottom: 0.9rem;
+            box-shadow: 0 4px 14px -4px rgba(13, 148, 136, 0.14);
         }
         .mc-result-eyebrow {
             font-size: 0.73rem;
@@ -603,6 +606,7 @@ def inject_custom_css() -> None:
             flex-direction: column;
             gap: 0.55rem;
             margin-top: 0.4rem;
+            margin-bottom: 0.5rem;
         }
         .mc-bar-row {
             background: #F8FAFC;
@@ -1038,25 +1042,24 @@ def render_app() -> None:
                 term_estimates = predict_across_terms(pipeline, input_df)
                 coverage_estimates = predict_across_coverage(pipeline, input_df)
 
-                with st.container(border=True):
-                    st.markdown(
-                        f"""
-                        <div class="mc-result-hero">
-                            <div class="mc-result-eyebrow">Estimated Annual Premium (Model Output)</div>
-                            <div class="mc-result-price">
-                                {format_inr(estimated_annual_premium, decimals=2)}
-                                <span class="mc-result-unit">/ year</span>
-                            </div>
-                            <div class="mc-result-meta">
-                                Equivalent to ~<b>{format_inr(monthly_equivalent, decimals=0)}/month</b>
-                                (annual ÷ 12, for orientation only)<br>
-                                Coverage: <b>{format_inr(sum_insured, decimals=0)}</b> ({policy_term}-Year Term) ·
-                                BMI: <b>{calculated_bmi:.2f} kg/m²</b> ({bmi_category(calculated_bmi)[0]})
-                            </div>
+                st.markdown(
+                    f"""
+                    <div class="mc-result-hero">
+                        <div class="mc-result-eyebrow">Estimated Annual Premium (Model Output)</div>
+                        <div class="mc-result-price">
+                            {format_inr(estimated_annual_premium, decimals=2)}
+                            <span class="mc-result-unit">/ year</span>
                         </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
+                        <div class="mc-result-meta">
+                            Equivalent to ~<b>{format_inr(monthly_equivalent, decimals=0)}/month</b>
+                            (annual ÷ 12, for orientation only)<br>
+                            Coverage: <b>{format_inr(sum_insured, decimals=0)}</b> ({policy_term}-Year Term) ·
+                            BMI: <b>{calculated_bmi:.2f} kg/m²</b> ({bmi_category(calculated_bmi)[0]})
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
                 # Interactive Comparison Tabs & Active Profile Chips
                 with st.container(border=True):
