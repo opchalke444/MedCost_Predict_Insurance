@@ -116,9 +116,11 @@ class TestMedCostPredictUI(unittest.TestCase):
 
         init_md = "\n".join(m.value for m in at.markdown)
         self.assertIn("MedCostPredict", init_md)
-        self.assertIn("Machine-learning demonstration using synthetic data", init_md)
+        self.assertNotIn("Machine-learning demonstration using synthetic data", init_md)
+        self.assertNotIn("Quick-Try Sample Profiles", init_md)
         self.assertNotIn("No Login", init_md)
         self.assertEqual(len(at.caption), 0)
+        self.assertTrue(any("Synthetic Data Notice" in info.value for info in at.info))
 
         at.number_input[0].set_value(65)
         at.number_input[1].set_value(165.5)

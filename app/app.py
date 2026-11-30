@@ -54,54 +54,6 @@ DATASET_RANGES = {
     "previous_surgeries": (0, 3),
 }
 
-PRESET_PROFILES: dict[str, dict[str, Any]] = {
-    "young": {
-        "inp_age": 26,
-        "ctrl_gender": "Male",
-        "inp_height": 173.0,
-        "inp_weight": 67.0,
-        "ctrl_diabetes": "No",
-        "ctrl_bp": "No",
-        "ctrl_heart": "No",
-        "ctrl_asthma": "No",
-        "ctrl_smoking": "No",
-        "ctrl_alcohol": "No",
-        "inp_surgeries": 0,
-        "ctrl_sum_insured": 500000,
-        "ctrl_policy_term": 5,
-    },
-    "family": {
-        "inp_age": 42,
-        "ctrl_gender": "Female",
-        "inp_height": 161.0,
-        "inp_weight": 64.0,
-        "ctrl_diabetes": "No",
-        "ctrl_bp": "Yes",
-        "ctrl_heart": "No",
-        "ctrl_asthma": "No",
-        "ctrl_smoking": "No",
-        "ctrl_alcohol": "No",
-        "inp_surgeries": 1,
-        "ctrl_sum_insured": 1000000,
-        "ctrl_policy_term": 3,
-    },
-    "senior": {
-        "inp_age": 64,
-        "ctrl_gender": "Male",
-        "inp_height": 168.0,
-        "inp_weight": 78.5,
-        "ctrl_diabetes": "Yes",
-        "ctrl_bp": "Yes",
-        "ctrl_heart": "No",
-        "ctrl_asthma": "No",
-        "ctrl_smoking": "Yes",
-        "ctrl_alcohol": "No",
-        "inp_surgeries": 2,
-        "ctrl_sum_insured": 1500000,
-        "ctrl_policy_term": 2,
-    },
-}
-
 
 # ---------------------------------------------------------------------------
 # Pure Helpers (Formatting, BMI, Validation, DataFrame Construction, Predict)
@@ -348,12 +300,6 @@ def init_default_state() -> None:
             st.session_state[key] = val
 
 
-def apply_preset(preset_key: str) -> None:
-    """Populate session state from a preset profile."""
-    for key, val in PRESET_PROFILES[preset_key].items():
-        st.session_state[key] = val
-
-
 # ---------------------------------------------------------------------------
 # UI Styling & Visual Components
 # ---------------------------------------------------------------------------
@@ -398,20 +344,6 @@ def inject_custom_css() -> None:
         .mc-hero-left {
             max-width: 820px;
         }
-        .mc-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.42rem;
-            background: rgba(255, 255, 255, 0.13);
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            color: #CCFBF1;
-            border-radius: 999px;
-            padding: 0.24rem 0.78rem;
-            font-size: 0.76rem;
-            font-weight: 600;
-            letter-spacing: 0.02em;
-            margin-bottom: 0.65rem;
-        }
         .mc-hero-brand {
             display: flex;
             align-items: center;
@@ -441,16 +373,6 @@ def inject_custom_css() -> None:
             color: #E2E8F0;
             margin: 0.5rem 0 0 0;
             line-height: 1.48;
-        }
-
-        /* Preset bar label */
-        .mc-preset-label {
-            font-size: 0.78rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #475569;
-            margin-bottom: 0.35rem;
         }
 
         /* Elevated cards */
@@ -790,12 +712,11 @@ def render_app() -> None:
     inject_custom_css()
     init_default_state()
 
-    # A. Hero Header + Disclosure (all 4 corners cleanly rounded)
+    # A. Hero Header (all 4 corners cleanly rounded)
     st.markdown(
         f"""
         <div class="mc-hero">
             <div class="mc-hero-left">
-                <div class="mc-badge">Machine-learning demonstration using synthetic data</div>
                 <div class="mc-hero-brand">
                     <div class="mc-hero-icon" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#99F6E4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -835,34 +756,6 @@ def render_app() -> None:
             "Ensure Python and scikit-learn versions match the training environment."
         )
         st.stop()
-
-    # Quick-Try Sample Profiles Bar
-    st.markdown('<div class="mc-preset-label">Quick-Try Sample Profiles</div>', unsafe_allow_html=True)
-    pr1, pr2, pr3, _ = st.columns([1, 1, 1, 1.4])
-    with pr1:
-        st.button(
-            "Young Healthy (26 yrs)",
-            use_container_width=True,
-            on_click=apply_preset,
-            args=("young",),
-            key="preset_young",
-        )
-    with pr2:
-        st.button(
-            "Family Care (42 yrs)",
-            use_container_width=True,
-            on_click=apply_preset,
-            args=("family",),
-            key="preset_family",
-        )
-    with pr3:
-        st.button(
-            "Senior Care (64 yrs)",
-            use_container_width=True,
-            on_click=apply_preset,
-            args=("senior",),
-            key="preset_senior",
-        )
 
     # Main 2-column workspace: Inputs (left) | Estimate & Breakdown (right)
     input_col, output_col = st.columns([1.2, 1.0], gap="large")
