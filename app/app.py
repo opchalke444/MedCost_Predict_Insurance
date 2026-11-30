@@ -308,11 +308,10 @@ def inject_custom_css() -> None:
     st.markdown(
         """
         <style>
-        /* Hide overlapping default Streamlit top bar so all 4 hero corners render cleanly */
+        /* Keep Streamlit header transparent (for Deploy button) and pad container below it */
         header[data-testid="stHeader"] {
-            display: none !important;
+            background: transparent !important;
         }
-        #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
         div[data-testid="InputInstructions"] {
             display: none !important;
@@ -320,7 +319,7 @@ def inject_custom_css() -> None:
 
         /* Layout & page rhythm */
         .block-container {
-            padding-top: 1.65rem !important;
+            padding-top: 3.4rem !important;
             padding-bottom: 2.5rem !important;
             max-width: 1220px;
         }
