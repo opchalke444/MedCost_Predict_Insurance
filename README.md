@@ -3,6 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8.0-F7931E?logo=scikit-learn&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.56.0-FF4B4B?logo=streamlit&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-0D9488)
 ![Status](https://img.shields.io/badge/Status-Educational%20Demo-0D9488)
 
 An end-to-end machine-learning project and interactive **Streamlit** web application that estimates an individual's **annual health-insurance premium** in Indian Rupees (INR, ₹) from demographic, health, lifestyle, and coverage inputs.
@@ -121,6 +122,14 @@ Compared regressors:
 4. `weight_kg` (`523.81 ± 9.72`)
 5. `diabetes` (`250.17 ± 5.74`)
 
+### Diagnostic Visuals
+
+![5-Fold Cross-Validation Model Comparison](assets/model_cv_comparison.png)
+
+![Actual vs Predicted and Residual Distribution](assets/actual_vs_predicted_and_residuals.png)
+
+![Permutation Feature Importance](assets/permutation_importance.png)
+
 ---
 
 ## 8. Quick Start (Run Locally)
@@ -142,16 +151,29 @@ streamlit run app/app.py
 ```
 Open the local URL shown in your terminal (typically `http://localhost:8501`).
 
+### Run Automated Tests
+```powershell
+python -m unittest discover -s tests -v
+```
+GitHub Actions CI (`.github/workflows/ci.yml`) runs this unit and headless Streamlit `AppTest` suite automatically on every push and pull request to `main`.
+
 ---
 
 ## 9. Project Structure
 
 ```text
 MedCost_Predict_Insurance/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── .streamlit/
 │   └── config.toml
 ├── app/
 │   └── app.py
+├── assets/
+│   ├── actual_vs_predicted_and_residuals.png
+│   ├── model_cv_comparison.png
+│   └── permutation_importance.png
 ├── data/
 │   └── indian_individual_health_insurance_synthetic_5000_updated.csv
 ├── models/
@@ -162,7 +184,10 @@ MedCost_Predict_Insurance/
 │   ├── model_comparison.csv
 │   ├── permutation_importance.csv
 │   └── test_metrics.csv
+├── tests/
+│   └── test_app.py
 ├── .gitignore
+├── LICENSE
 ├── README.md
 └── requirements.txt
 ```
@@ -175,3 +200,9 @@ MedCost_Predict_Insurance/
 - **No Coverage Guarantee:** Policy terms (`2`, `3`, `5`, or `10` years) do not guarantee lifetime coverage or renewal terms.
 - **Zero Data Storage:** The Streamlit app does not require authentication and does not save, log, or transmit user health inputs.
 - **Version Compatibility:** Keep `scikit-learn==1.8.0`, `joblib==1.5.3`, `pandas`, and `numpy` aligned with the training environment.
+
+---
+
+## 11. License
+
+Released under the [MIT License](LICENSE).
