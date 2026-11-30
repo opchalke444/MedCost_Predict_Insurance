@@ -122,6 +122,7 @@ class TestMedCostPredictUI(unittest.TestCase):
         self.assertIn("MedCostPredict", init_md)
         self.assertNotIn("Machine-learning demonstration using synthetic data", init_md)
         self.assertNotIn("Quick-Try Sample Profiles", init_md)
+        self.assertNotIn("Pick a sample profile", init_md)
         self.assertNotIn("No Login", init_md)
         self.assertEqual(len(at.caption), 0)
         self.assertTrue(any("Synthetic Data Notice" in info.value for info in at.info))

@@ -930,7 +930,7 @@ def render_app() -> None:
             with st.container(border=True):
                 st.markdown(
                     '<div class="mc-card-title">Ready to Estimate</div>'
-                    '<div class="mc-card-sub">Pick a sample profile above or customize inputs, then press <b>Estimate Annual Premium</b>.</div>',
+                    '<div class="mc-card-sub">Enter your personal, health, and coverage details on the left, then press <b>Estimate Annual Premium</b>.</div>',
                     unsafe_allow_html=True,
                 )
                 st.markdown(
