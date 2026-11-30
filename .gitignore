@@ -1,0 +1,23 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Temporary / OS files
+.DS_Store
+Thumbs.db
+*.log
+project_outputs/
+health_insurance_project_outputs.zip
+
+# Environment secrets (if any added later)
+.env
