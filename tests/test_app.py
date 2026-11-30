@@ -120,6 +120,7 @@ class TestMedCostPredictUI(unittest.TestCase):
 
         init_md = "\n".join(m.value for m in at.markdown)
         self.assertIn("MedCostPredict", init_md)
+        self.assertIn("data:image/png;base64,", init_md)
         self.assertNotIn("Machine-learning demonstration using synthetic data", init_md)
         self.assertNotIn("Quick-Try Sample Profiles", init_md)
         self.assertNotIn("Pick a sample profile", init_md)

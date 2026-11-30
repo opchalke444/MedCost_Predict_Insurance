@@ -7,6 +7,7 @@ premium in Indian Rupees (INR). No login, database, or user-input storage.
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ import streamlit as st
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = PROJECT_ROOT / "models" / "best_health_insurance_model.joblib"
+LOGO_PATH = PROJECT_ROOT / "assets" / "medcost_logo.png"
 
 APP_NAME = "MedCostPredict"
 APP_SUBTITLE = "Indian Individual Health Insurance Premium Estimator"
@@ -275,6 +277,16 @@ def load_model(model_path: str) -> Any:
     return joblib.load(model_path)
 
 
+@st.cache_data
+def load_logo_data_uri(logo_path: str) -> str | None:
+    """Read local PNG logo and encode as a base64 data URI for inline HTML rendering."""
+    path = Path(logo_path)
+    if not path.exists():
+        return None
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
 # ---------------------------------------------------------------------------
 # State Helpers
 # ---------------------------------------------------------------------------
@@ -346,18 +358,27 @@ def inject_custom_css() -> None:
         .mc-hero-brand {
             display: flex;
             align-items: center;
-            gap: 0.7rem;
+            gap: 0.9rem;
         }
         .mc-hero-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.22);
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            padding: 5px;
+            box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            overflow: hidden;
+        }
+        .mc-hero-icon img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
         }
         .mc-hero-title {
             font-size: 2.0rem;
@@ -721,11 +742,22 @@ def render_app() -> None:
     """Render the MedCostPredict Streamlit application."""
     st.set_page_config(
         page_title=f"{APP_NAME} — {APP_SUBTITLE}",
-        page_icon="🩺",
+        page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🩺",
         layout="wide",
     )
     inject_custom_css()
     init_default_state()
+
+    logo_uri = load_logo_data_uri(str(LOGO_PATH))
+    if logo_uri:
+        logo_markup = f'<img src="{logo_uri}" alt="MedCostPredict logo" />'
+    else:
+        logo_markup = (
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D9488" '
+            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+            '<path d="M9 12h6"/><path d="M12 9v6"/></svg>'
+        )
 
     # A. Hero Header (all 4 corners cleanly rounded)
     st.markdown(
@@ -733,13 +765,7 @@ def render_app() -> None:
         <div class="mc-hero">
             <div class="mc-hero-left">
                 <div class="mc-hero-brand">
-                    <div class="mc-hero-icon" aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#99F6E4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                            <path d="M9 12h6"/>
-                            <path d="M12 9v6"/>
-                        </svg>
-                    </div>
+                    <div class="mc-hero-icon">{logo_markup}</div>
                     <h1 class="mc-hero-title">{APP_NAME}</h1>
                 </div>
                 <p class="mc-hero-sub">

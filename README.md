@@ -172,6 +172,7 @@ MedCost_Predict_Insurance/
 │   └── app.py
 ├── assets/
 │   ├── actual_vs_predicted_and_residuals.png
+│   ├── medcost_logo.png
 │   ├── model_cv_comparison.png
 │   └── permutation_importance.png
 ├── data/
