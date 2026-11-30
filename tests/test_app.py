@@ -118,6 +118,7 @@ class TestMedCostPredictUI(unittest.TestCase):
         self.assertIn("MedCostPredict", init_md)
         self.assertIn("Machine-learning demonstration using synthetic data", init_md)
         self.assertNotIn("No Login", init_md)
+        self.assertEqual(len(at.caption), 0)
 
         at.number_input[0].set_value(65)
         at.number_input[1].set_value(165.5)
@@ -135,7 +136,8 @@ class TestMedCostPredictUI(unittest.TestCase):
         bg[7].set_value(500000)
         bg[8].set_value(3)
 
-        at.button[0].click()
+        estimate_btn = [b for b in at.button if "Estimate" in b.label][0]
+        estimate_btn.click()
         at.run()
 
         self.assertFalse(at.exception)
@@ -143,7 +145,8 @@ class TestMedCostPredictUI(unittest.TestCase):
         sub_md = "\n".join(m.value for m in at.markdown)
         self.assertIn("₹11,950.99", sub_md)
         self.assertIn("12.78 kg/m²", sub_md)
-        self.assertIn("3-Year Term (Selected)", sub_md)
+        self.assertIn("3-Year Term · Selected", sub_md)
+        self.assertIn("₹20,00,000 (₹20L)", sub_md)
 
     def test_missing_model_error_message(self) -> None:
         script = (APP_DIR / "app.py").read_text(encoding="utf-8").replace(

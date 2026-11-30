@@ -54,6 +54,54 @@ DATASET_RANGES = {
     "previous_surgeries": (0, 3),
 }
 
+PRESET_PROFILES: dict[str, dict[str, Any]] = {
+    "young": {
+        "inp_age": 26,
+        "ctrl_gender": "Male",
+        "inp_height": 173.0,
+        "inp_weight": 67.0,
+        "ctrl_diabetes": "No",
+        "ctrl_bp": "No",
+        "ctrl_heart": "No",
+        "ctrl_asthma": "No",
+        "ctrl_smoking": "No",
+        "ctrl_alcohol": "No",
+        "inp_surgeries": 0,
+        "ctrl_sum_insured": 500000,
+        "ctrl_policy_term": 5,
+    },
+    "family": {
+        "inp_age": 42,
+        "ctrl_gender": "Female",
+        "inp_height": 161.0,
+        "inp_weight": 64.0,
+        "ctrl_diabetes": "No",
+        "ctrl_bp": "Yes",
+        "ctrl_heart": "No",
+        "ctrl_asthma": "No",
+        "ctrl_smoking": "No",
+        "ctrl_alcohol": "No",
+        "inp_surgeries": 1,
+        "ctrl_sum_insured": 1000000,
+        "ctrl_policy_term": 3,
+    },
+    "senior": {
+        "inp_age": 64,
+        "ctrl_gender": "Male",
+        "inp_height": 168.0,
+        "inp_weight": 78.5,
+        "ctrl_diabetes": "Yes",
+        "ctrl_bp": "Yes",
+        "ctrl_heart": "No",
+        "ctrl_asthma": "No",
+        "ctrl_smoking": "Yes",
+        "ctrl_alcohol": "No",
+        "inp_surgeries": 2,
+        "ctrl_sum_insured": 1500000,
+        "ctrl_policy_term": 2,
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Pure Helpers (Formatting, BMI, Validation, DataFrame Construction, Predict)
@@ -256,6 +304,16 @@ def predict_across_terms(pipeline: Any, base_row: pd.DataFrame) -> dict[int, flo
     return results
 
 
+def predict_across_coverage(pipeline: Any, base_row: pd.DataFrame) -> dict[int, float]:
+    """Predict annual premium across all supported sum-insured tiers."""
+    results: dict[int, float] = {}
+    for cover in SUM_INSURED_OPTIONS:
+        row_copy = base_row.copy()
+        row_copy["sum_insured"] = cover
+        results[cover] = predict_premium(pipeline, row_copy)
+    return results
+
+
 # ---------------------------------------------------------------------------
 # Cached Model Loader
 # ---------------------------------------------------------------------------
@@ -266,18 +324,47 @@ def load_model(model_path: str) -> Any:
 
 
 # ---------------------------------------------------------------------------
+# State Helpers
+# ---------------------------------------------------------------------------
+def init_default_state() -> None:
+    """Initialize form widget defaults once per session."""
+    defaults: dict[str, Any] = {
+        "inp_age": 35,
+        "ctrl_gender": "Male",
+        "inp_height": 168.0,
+        "inp_weight": 68.0,
+        "ctrl_diabetes": "No",
+        "ctrl_bp": "No",
+        "ctrl_heart": "No",
+        "ctrl_asthma": "No",
+        "ctrl_smoking": "No",
+        "ctrl_alcohol": "No",
+        "inp_surgeries": 0,
+        "ctrl_sum_insured": 500000,
+        "ctrl_policy_term": 3,
+    }
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
+
+
+def apply_preset(preset_key: str) -> None:
+    """Populate session state from a preset profile."""
+    for key, val in PRESET_PROFILES[preset_key].items():
+        st.session_state[key] = val
+
+
+# ---------------------------------------------------------------------------
 # UI Styling & Visual Components
 # ---------------------------------------------------------------------------
 def inject_custom_css() -> None:
-    """Apply clean SaaS-grade styling for cards, typography, and responsiveness."""
+    """Apply clean SaaS-grade styling for cards, rounded hero, and responsiveness."""
     st.markdown(
         """
         <style>
-        /* Layout & page rhythm */
-        .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2.5rem;
-            max-width: 1220px;
+        /* Hide overlapping default Streamlit top bar so all 4 hero corners render cleanly */
+        header[data-testid="stHeader"] {
+            display: none !important;
         }
         #MainMenu {visibility: hidden;}
         footer {visibility: hidden;}
@@ -285,106 +372,196 @@ def inject_custom_css() -> None:
             display: none !important;
         }
 
-        /* Hero banner */
+        /* Layout & page rhythm */
+        .block-container {
+            padding-top: 1.65rem !important;
+            padding-bottom: 2.5rem !important;
+            max-width: 1220px;
+        }
+
+        /* Hero banner — full 4-corner rounded card */
         .mc-hero {
-            background: linear-gradient(135deg, #0F172A 0%, #134E4A 58%, #0D9488 100%);
-            border-radius: 16px;
-            padding: 1.6rem 1.85rem;
+            background: radial-gradient(circle at 88% 18%, rgba(45, 212, 191, 0.28), transparent 45%),
+                        linear-gradient(135deg, #0F172A 0%, #134E4A 58%, #0D9488 100%);
+            border-radius: 18px;
+            overflow: hidden;
+            padding: 1.65rem 1.9rem;
             color: #FFFFFF;
-            margin-bottom: 1.25rem;
-            box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.35);
+            margin-top: 0.2rem;
+            margin-bottom: 1.15rem;
+            box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.42);
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 1rem;
+            gap: 1.2rem;
         }
         .mc-hero-left {
-            max-width: 860px;
+            max-width: 820px;
         }
         .mc-badge {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
-            background: rgba(255, 255, 255, 0.14);
+            gap: 0.42rem;
+            background: rgba(255, 255, 255, 0.13);
             border: 1px solid rgba(255, 255, 255, 0.24);
             color: #CCFBF1;
             border-radius: 999px;
-            padding: 0.22rem 0.72rem;
+            padding: 0.24rem 0.78rem;
             font-size: 0.76rem;
             font-weight: 600;
             letter-spacing: 0.02em;
-            margin-bottom: 0.55rem;
+            margin-bottom: 0.65rem;
+        }
+        .mc-hero-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+        }
+        .mc-hero-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
         .mc-hero-title {
-            font-size: 1.95rem;
-            font-weight: 750;
-            letter-spacing: -0.02em;
-            line-height: 1.15;
+            font-size: 2.0rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            line-height: 1.12;
             margin: 0;
             color: #FFFFFF;
         }
         .mc-hero-sub {
-            font-size: 0.98rem;
+            font-size: 0.96rem;
             color: #E2E8F0;
-            margin: 0.35rem 0 0 0;
-            line-height: 1.45;
+            margin: 0.5rem 0 0 0;
+            line-height: 1.48;
         }
 
-        /* Card & section titles */
+        /* Preset bar label */
+        .mc-preset-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #475569;
+            margin-bottom: 0.35rem;
+        }
+
+        /* Elevated cards */
         div[data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0 !important;
-            border-radius: 14px !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            border-radius: 16px !important;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+            border-color: #CBD5E1 !important;
         }
         .mc-card-title {
-            font-size: 0.95rem;
-            font-weight: 700;
+            font-size: 0.98rem;
+            font-weight: 750;
             color: #0F172A;
-            margin-bottom: 0.15rem;
+            margin-bottom: 0.18rem;
             display: flex;
             align-items: center;
-            gap: 0.45rem;
+            gap: 0.5rem;
+        }
+        .mc-step-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: #0D9488;
+            color: #FFFFFF;
+            font-size: 0.74rem;
+            font-weight: 700;
+            flex-shrink: 0;
         }
         .mc-card-sub {
-            font-size: 0.8rem;
+            font-size: 0.81rem;
             color: #64748B;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.78rem;
         }
 
         /* Result hero card */
         .mc-result-hero {
-            background: linear-gradient(145deg, #F0FDFA 0%, #FFFFFF 65%);
+            background: linear-gradient(145deg, #F0FDFA 0%, #FFFFFF 70%);
             border: 1.5px solid #99F6E4;
-            border-radius: 16px;
+            border-radius: 14px;
             padding: 1.35rem 1.4rem;
-            margin-bottom: 0.9rem;
         }
         .mc-result-eyebrow {
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             font-weight: 700;
             letter-spacing: 0.06em;
             text-transform: uppercase;
             color: #0F766E;
         }
         .mc-result-price {
-            font-size: 2.35rem;
+            font-size: 2.4rem;
             font-weight: 800;
             color: #0F172A;
             letter-spacing: -0.025em;
             line-height: 1.15;
-            margin: 0.25rem 0 0.2rem 0;
+            margin: 0.25rem 0 0.25rem 0;
         }
         .mc-result-unit {
-            font-size: 0.95rem;
+            font-size: 0.96rem;
             font-weight: 500;
             color: #475569;
         }
         .mc-result-meta {
-            font-size: 0.84rem;
+            font-size: 0.85rem;
             color: #475569;
             margin-top: 0.35rem;
+            line-height: 1.5;
+        }
+
+        /* Pre-submit guide steps */
+        .mc-guide-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            margin: 0.8rem 0 0.9rem 0;
+        }
+        .mc-guide-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.65rem;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 0.72rem 0.85rem;
+        }
+        .mc-guide-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 8px;
+            background: #CCFBF1;
+            color: #0F766E;
+            font-size: 0.78rem;
+            font-weight: 750;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .mc-guide-text {
+            font-size: 0.84rem;
+            color: #334155;
+            line-height: 1.4;
+        }
+        .mc-guide-text b {
+            color: #0F172A;
         }
 
         /* BMI gauge bar */
@@ -393,7 +570,7 @@ def inject_custom_css() -> None:
             border: 1px solid #E2E8F0;
             border-radius: 12px;
             padding: 0.85rem 1rem;
-            margin-top: 0.4rem;
+            margin-top: 0.45rem;
         }
         .mc-bmi-top {
             display: flex;
@@ -407,7 +584,7 @@ def inject_custom_css() -> None:
             color: #475569;
         }
         .mc-bmi-num {
-            font-size: 1.1rem;
+            font-size: 1.08rem;
             font-weight: 750;
             color: #0F172A;
         }
@@ -455,7 +632,8 @@ def inject_custom_css() -> None:
             display: flex;
             flex-wrap: wrap;
             gap: 0.4rem;
-            margin-top: 0.4rem;
+            margin-top: 0.25rem;
+            margin-bottom: 0.65rem;
         }
         .mc-chip {
             font-size: 0.78rem;
@@ -477,47 +655,68 @@ def inject_custom_css() -> None:
             border-color: #A7F3D0;
         }
 
-        /* Term comparison mini grid */
-        .mc-term-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
+        /* Comparison bar rows */
+        .mc-bar-list {
+            display: flex;
+            flex-direction: column;
             gap: 0.55rem;
-            margin-top: 0.5rem;
+            margin-top: 0.4rem;
         }
-        .mc-term-tile {
+        .mc-bar-row {
             background: #F8FAFC;
             border: 1px solid #E2E8F0;
             border-radius: 10px;
-            padding: 0.6rem 0.75rem;
+            padding: 0.55rem 0.75rem;
         }
-        .mc-term-tile.active {
+        .mc-bar-row.active {
             background: #F0FDFA;
             border-color: #0D9488;
         }
-        .mc-term-yr {
-            font-size: 0.74rem;
-            font-weight: 600;
-            color: #64748B;
+        .mc-bar-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            margin-bottom: 0.32rem;
         }
-        .mc-term-val {
-            font-size: 0.98rem;
+        .mc-bar-label {
+            font-weight: 650;
+            color: #334155;
+        }
+        .mc-bar-row.active .mc-bar-label {
+            color: #0F766E;
+        }
+        .mc-bar-val {
             font-weight: 750;
             color: #0F172A;
-            margin-top: 0.1rem;
+        }
+        .mc-bar-bg {
+            height: 7px;
+            border-radius: 999px;
+            background: #E2E8F0;
+            overflow: hidden;
+        }
+        .mc-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: #94A3B8;
+        }
+        .mc-bar-row.active .mc-bar-fill {
+            background: linear-gradient(90deg, #0D9488, #14B8A6);
         }
 
-        /* Submit button styling */
+        /* Primary CTA button */
         div[data-testid="stFormSubmitButton"] > button {
             border-radius: 12px !important;
-            padding: 0.7rem 1.2rem !important;
+            padding: 0.75rem 1.2rem !important;
             font-weight: 700 !important;
-            font-size: 1rem !important;
-            box-shadow: 0 4px 14px -4px rgba(13, 148, 136, 0.45);
+            font-size: 1.02rem !important;
+            box-shadow: 0 6px 18px -6px rgba(13, 148, 136, 0.55);
         }
 
         @media (max-width: 768px) {
             .mc-hero {
-                padding: 1.2rem 1.15rem;
+                padding: 1.25rem 1.15rem;
             }
             .mc-hero-title {
                 font-size: 1.55rem;
@@ -535,7 +734,6 @@ def inject_custom_css() -> None:
 def render_bmi_gauge_html(bmi: float, label_text: str) -> str:
     """Build an inline HTML/CSS BMI visual range bar (non-editable)."""
     cat, color = bmi_category(bmi)
-    # Map BMI 12..42 onto 0%..100% bar position
     pct = max(2.0, min(98.0, ((bmi - 12.0) / 30.0) * 100.0))
     return f"""
     <div class="mc-bmi-card">
@@ -559,6 +757,29 @@ def render_bmi_gauge_html(bmi: float, label_text: str) -> str:
     """
 
 
+def render_comparison_bars_html(
+    items: list[tuple[str, float, bool]],
+) -> str:
+    """Render clean horizontal bar comparison rows for terms or coverage tiers."""
+    max_val = max((val for _, val, _ in items), default=1.0) or 1.0
+    rows_html = '<div class="mc-bar-list">'
+    for label, val, is_active in items:
+        width_pct = max(8.0, min(100.0, (val / max_val) * 100.0))
+        active_cls = " active" if is_active else ""
+        badge = " · Selected" if is_active else ""
+        rows_html += (
+            f'<div class="mc-bar-row{active_cls}">'
+            f'<div class="mc-bar-head">'
+            f'<span class="mc-bar-label">{label}{badge}</span>'
+            f'<span class="mc-bar-val">{format_inr(val, decimals=2)}/yr</span>'
+            f"</div>"
+            f'<div class="mc-bar-bg"><div class="mc-bar-fill" style="width:{width_pct:.1f}%;"></div></div>'
+            f"</div>"
+        )
+    rows_html += "</div>"
+    return rows_html
+
+
 def render_app() -> None:
     """Render the MedCostPredict Streamlit application."""
     st.set_page_config(
@@ -567,14 +788,24 @@ def render_app() -> None:
         layout="wide",
     )
     inject_custom_css()
+    init_default_state()
 
-    # A. Hero Header + Disclosure
+    # A. Hero Header + Disclosure (all 4 corners cleanly rounded)
     st.markdown(
         f"""
         <div class="mc-hero">
             <div class="mc-hero-left">
                 <div class="mc-badge">Machine-learning demonstration using synthetic data</div>
-                <h1 class="mc-hero-title">{APP_NAME}</h1>
+                <div class="mc-hero-brand">
+                    <div class="mc-hero-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#99F6E4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="M9 12h6"/>
+                            <path d="M12 9v6"/>
+                        </svg>
+                    </div>
+                    <h1 class="mc-hero-title">{APP_NAME}</h1>
+                </div>
                 <p class="mc-hero-sub">
                     {APP_SUBTITLE}. Enter individual health, lifestyle, and coverage details to
                     generate an illustrative annual premium estimate in Indian Rupees (INR).
@@ -605,8 +836,36 @@ def render_app() -> None:
         )
         st.stop()
 
+    # Quick-Try Sample Profiles Bar
+    st.markdown('<div class="mc-preset-label">Quick-Try Sample Profiles</div>', unsafe_allow_html=True)
+    pr1, pr2, pr3, _ = st.columns([1, 1, 1, 1.4])
+    with pr1:
+        st.button(
+            "Young Healthy (26 yrs)",
+            use_container_width=True,
+            on_click=apply_preset,
+            args=("young",),
+            key="preset_young",
+        )
+    with pr2:
+        st.button(
+            "Family Care (42 yrs)",
+            use_container_width=True,
+            on_click=apply_preset,
+            args=("family",),
+            key="preset_family",
+        )
+    with pr3:
+        st.button(
+            "Senior Care (64 yrs)",
+            use_container_width=True,
+            on_click=apply_preset,
+            args=("senior",),
+            key="preset_senior",
+        )
+
     # Main 2-column workspace: Inputs (left) | Estimate & Breakdown (right)
-    input_col, output_col = st.columns([1.22, 1.0], gap="large")
+    input_col, output_col = st.columns([1.2, 1.0], gap="large")
 
     with input_col:
         with st.form(
@@ -618,7 +877,7 @@ def render_app() -> None:
             # B. Personal Details Card
             with st.container(border=True):
                 st.markdown(
-                    '<div class="mc-card-title">1. Personal &amp; Body Metrics</div>'
+                    '<div class="mc-card-title"><span class="mc-step-dot">1</span>Personal &amp; Body Metrics</div>'
                     '<div class="mc-card-sub">BMI is calculated automatically from height and weight—no manual entry needed.</div>',
                     unsafe_allow_html=True,
                 )
@@ -628,16 +887,16 @@ def render_app() -> None:
                         "Age (years)",
                         min_value=1,
                         max_value=120,
-                        value=35,
                         step=1,
+                        key="inp_age",
                         help="Synthetic dataset range: 18 to 75 years.",
                     )
                 with p_c2:
                     gender = st.segmented_control(
                         "Gender",
                         options=GENDER_OPTIONS,
-                        default="Male",
                         selection_mode="single",
+                        key="ctrl_gender",
                     )
 
                 p_c3, p_c4 = st.columns(2)
@@ -646,9 +905,9 @@ def render_app() -> None:
                         "Height (cm)",
                         min_value=1.0,
                         max_value=250.0,
-                        value=168.0,
                         step=0.5,
                         format="%.1f",
+                        key="inp_height",
                         help="Synthetic dataset range: 140.0 to 195.0 cm.",
                     )
                 with p_c4:
@@ -656,9 +915,9 @@ def render_app() -> None:
                         "Weight (kg)",
                         min_value=1.0,
                         max_value=300.0,
-                        value=68.0,
                         step=0.5,
                         format="%.1f",
+                        key="inp_weight",
                         help="Synthetic dataset range: 35.0 to 119.4 kg.",
                     )
 
@@ -671,7 +930,7 @@ def render_app() -> None:
             # C & D. Health Indicators & Lifestyle Card
             with st.container(border=True):
                 st.markdown(
-                    '<div class="mc-card-title">2. Health Indicators &amp; Lifestyle</div>'
+                    '<div class="mc-card-title"><span class="mc-step-dot">2</span>Health Indicators &amp; Lifestyle</div>'
                     '<div class="mc-card-sub">Select conditions and habits matching your profile.</div>',
                     unsafe_allow_html=True,
                 )
@@ -680,14 +939,12 @@ def render_app() -> None:
                     diabetes = st.segmented_control(
                         "Diabetes",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_diabetes",
                     )
                     asthma = st.segmented_control(
                         "Asthma",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_asthma",
                     )
@@ -695,14 +952,12 @@ def render_app() -> None:
                     blood_pressure = st.segmented_control(
                         "Blood Pressure",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_bp",
                     )
                     smoking = st.segmented_control(
                         "Smoking",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_smoking",
                     )
@@ -710,14 +965,12 @@ def render_app() -> None:
                     heart_disease = st.segmented_control(
                         "Heart Disease",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_heart",
                     )
                     alcohol_consumption = st.segmented_control(
                         "Alcohol Consumption",
                         options=YES_NO_OPTIONS,
-                        default="No",
                         selection_mode="single",
                         key="ctrl_alcohol",
                     )
@@ -726,22 +979,21 @@ def render_app() -> None:
                     "Previous Surgeries",
                     min_value=0,
                     max_value=20,
-                    value=0,
                     step=1,
+                    key="inp_surgeries",
                     help="Non-negative whole number. Synthetic dataset range: 0 to 3.",
                 )
 
             # E. Policy & Coverage Card
             with st.container(border=True):
                 st.markdown(
-                    '<div class="mc-card-title">3. Policy &amp; Coverage</div>'
+                    '<div class="mc-card-title"><span class="mc-step-dot">3</span>Policy &amp; Coverage</div>'
                     '<div class="mc-card-sub">Sum insured is the coverage cap, not the annual premium.</div>',
                     unsafe_allow_html=True,
                 )
                 sum_insured = st.segmented_control(
                     "Sum Insured (Coverage in INR)",
                     options=SUM_INSURED_OPTIONS,
-                    default=500000,
                     format_func=format_sum_insured_short,
                     selection_mode="single",
                     key="ctrl_sum_insured",
@@ -749,7 +1001,6 @@ def render_app() -> None:
                 policy_term = st.segmented_control(
                     "Policy Term",
                     options=POLICY_TERM_OPTIONS,
-                    default=3,
                     format_func=lambda y: f"{y} Years",
                     selection_mode="single",
                     key="ctrl_policy_term",
@@ -767,18 +1018,31 @@ def render_app() -> None:
             with st.container(border=True):
                 st.markdown(
                     '<div class="mc-card-title">Ready to Estimate</div>'
-                    '<div class="mc-card-sub">Configure your profile on the left and press <b>Estimate Annual Premium</b>.</div>',
+                    '<div class="mc-card-sub">Pick a sample profile above or customize inputs, then press <b>Estimate Annual Premium</b>.</div>',
                     unsafe_allow_html=True,
                 )
                 st.markdown(
                     """
                     <div class="mc-result-hero">
-                        <div class="mc-result-eyebrow">What You Will Get</div>
+                        <div class="mc-result-eyebrow">Live Model Output Preview</div>
                         <div class="mc-result-price">₹ — — <span class="mc-result-unit">/ year</span></div>
                         <div class="mc-result-meta">
-                            • Instant annual premium estimate in INR<br>
-                            • Auto-computed BMI &amp; WHO reference band<br>
-                            • Side-by-side comparison across 2, 3, 5, and 10-year terms
+                            Your personalized annual premium estimate, BMI classification, and
+                            multi-term / coverage comparisons will appear here.
+                        </div>
+                    </div>
+                    <div class="mc-guide-list">
+                        <div class="mc-guide-item">
+                            <div class="mc-guide-num">1</div>
+                            <div class="mc-guide-text"><b>Automatic BMI:</b> Computed directly from your height and weight with a WHO range indicator.</div>
+                        </div>
+                        <div class="mc-guide-item">
+                            <div class="mc-guide-num">2</div>
+                            <div class="mc-guide-text"><b>Term &amp; Cover Explorer:</b> Compare 2–10 year terms and ₹3L–₹20L coverage tiers side by side.</div>
+                        </div>
+                        <div class="mc-guide-item">
+                            <div class="mc-guide-num">3</div>
+                            <div class="mc-guide-text"><b>Zero Storage:</b> No login required and health inputs are never saved or logged.</div>
                         </div>
                     </div>
                     """,
@@ -787,7 +1051,7 @@ def render_app() -> None:
                 st.info(
                     "**Synthetic Data Notice:** This application demonstrates a scikit-learn "
                     "pipeline trained on 5,000 synthetic Indian health-insurance records. "
-                    "It does not store user answers and is not an insurer quotation."
+                    "It is an educational model estimate, not an insurer quotation."
                 )
         else:
             errors, warnings = validate_inputs(
@@ -834,11 +1098,12 @@ def render_app() -> None:
                 estimated_annual_premium = predict_premium(pipeline, input_df)
                 monthly_equivalent = estimated_annual_premium / 12.0
                 term_estimates = predict_across_terms(pipeline, input_df)
+                coverage_estimates = predict_across_coverage(pipeline, input_df)
 
                 with st.container(border=True):
                     st.markdown(
                         f"""
-                        <div class="mc-result-hero" style="margin-bottom:0;">
+                        <div class="mc-result-hero">
                             <div class="mc-result-eyebrow">Estimated Annual Premium (Model Output)</div>
                             <div class="mc-result-price">
                                 {format_inr(estimated_annual_premium, decimals=2)}
@@ -846,18 +1111,20 @@ def render_app() -> None:
                             </div>
                             <div class="mc-result-meta">
                                 Equivalent to ~<b>{format_inr(monthly_equivalent, decimals=0)}/month</b>
-                                (annual ÷ 12, for orientation only) · Coverage: <b>{format_inr(sum_insured, decimals=0)}</b> ({policy_term}-Year Term) · BMI: <b>{calculated_bmi:.2f} kg/m²</b>
+                                (annual ÷ 12, for orientation only)<br>
+                                Coverage: <b>{format_inr(sum_insured, decimals=0)}</b> ({policy_term}-Year Term) ·
+                                BMI: <b>{calculated_bmi:.2f} kg/m²</b> ({bmi_category(calculated_bmi)[0]})
                             </div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
 
-                # Active profile & policy-term comparison card
+                # Interactive Comparison Tabs & Active Profile Chips
                 with st.container(border=True):
                     st.markdown(
-                        '<div class="mc-card-title">Profile Factors &amp; Term Comparison</div>'
-                        '<div class="mc-card-sub">Same individual evaluated across all four dataset policy terms.</div>',
+                        '<div class="mc-card-title">Interactive Comparison &amp; Profile Summary</div>'
+                        '<div class="mc-card-sub">Explore how policy term and sum insured affect this exact profile.</div>',
                         unsafe_allow_html=True,
                     )
 
@@ -886,25 +1153,26 @@ def render_app() -> None:
                     )
                     st.markdown(chips_html, unsafe_allow_html=True)
 
-                    tiles_html = '<div class="mc-term-grid">'
-                    for t in POLICY_TERM_OPTIONS:
-                        active_cls = " active" if t == int(policy_term) else ""
-                        tag = " (Selected)" if t == int(policy_term) else ""
-                        tiles_html += (
-                            f'<div class="mc-term-tile{active_cls}">'
-                            f'<div class="mc-term-yr">{t}-Year Term{tag}</div>'
-                            f'<div class="mc-term-val">{format_inr(term_estimates[t], decimals=2)}/yr</div>'
-                            f"</div>"
-                        )
-                    tiles_html += "</div>"
-                    st.markdown(tiles_html, unsafe_allow_html=True)
+                    tab_terms, tab_cover = st.tabs(["Policy Terms (2–10 Yrs)", "Coverage Tiers (₹3L–₹20L)"])
+                    with tab_terms:
+                        term_items = [
+                            (f"{t}-Year Term", term_estimates[t], t == int(policy_term))
+                            for t in POLICY_TERM_OPTIONS
+                        ]
+                        st.markdown(render_comparison_bars_html(term_items), unsafe_allow_html=True)
+                    with tab_cover:
+                        cover_items = [
+                            (f"{format_inr(c, decimals=0)} ({format_sum_insured_short(c)})", coverage_estimates[c], c == int(sum_insured))
+                            for c in SUM_INSURED_OPTIONS
+                        ]
+                        st.markdown(render_comparison_bars_html(cover_items), unsafe_allow_html=True)
 
                 st.info(
                     "**Model Estimate Disclaimer:** Trained on synthetic data. "
                     "Not an actual Indian insurer quotation, underwriting decision, or guaranteed premium."
                 )
 
-    # Bottom Expandable Documentation & Footer
+    # Bottom Expandable Documentation
     with st.expander("How MedCostPredict Works · Model Metrics & Limitations"):
         exp_c1, exp_c2 = st.columns(2, gap="large")
         with exp_c1:
@@ -926,11 +1194,6 @@ def render_app() -> None:
                 - **Privacy:** Zero login, zero database, and zero logging of health answers.
                 """
             )
-
-    st.caption(
-        f"{APP_NAME} · Machine-learning demonstration using synthetic data · "
-        "Educational use only · No guarantee of insurance eligibility, coverage, or actual premium."
-    )
 
 
 if __name__ == "__main__":
