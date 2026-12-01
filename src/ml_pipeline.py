@@ -634,20 +634,76 @@ def run_phase6_shap(
     plt.savefig(ASSETS_DIR / "shap_summary.png", dpi=170, bbox_inches="tight")
     plt.close("all")
 
-    # Individual Waterfall Plot for test customer #0
+    # Individual Waterfall Plot for test customer #0 (clean non-overlapping layout)
     row0 = X_test.iloc[0]
-    row0_clean = [round(v, 2) if isinstance(v, (float, np.floating)) else v for v in row0.values]
-    exp0 = shap.Explanation(
-        values=shap_orig[0],
-        base_values=expected_val,
-        data=np.array(row0_clean, dtype=object),
-        feature_names=orig_cols,
-    )
-    plt.figure(figsize=(9.2, 5.4))
-    shap.plots.waterfall(exp0, max_display=10, show=False)
-    plt.title("SHAP Waterfall Explanation — Sample Test Customer #0", fontweight="bold", pad=12)
+    vals0 = shap_orig[0]
+    order_desc = np.argsort(np.abs(vals0))[::-1]
+    top_k = 9
+    top_idxs = order_desc[:top_k]
+    other_idxs = order_desc[top_k:]
+
+    items = []
+    for idx in top_idxs:
+        col = orig_cols[idx]
+        raw = row0[col]
+        raw_str = f"{raw:.2f}" if isinstance(raw, (float, np.floating)) else str(raw)
+        items.append((f"{col} = {raw_str}", float(vals0[idx])))
+    if len(other_idxs) > 0:
+        items.append((f"{len(other_idxs)} other features", float(np.sum(vals0[other_idxs]))))
+
+    # Plot bottom-to-top: smallest magnitude at bottom -> largest at top, matching SHAP convention
+    items_plot = list(reversed(items))
+    cum_starts = []
+    running = expected_val
+    for _, phi in items_plot:
+        cum_starts.append(running)
+        running += phi
+    final_fx = running
+
+    fig, ax = plt.subplots(figsize=(10.2, 5.6))
+    y_pos = np.arange(len(items_plot))
+    bar_h = 0.62
+
+    all_x = [expected_val, final_fx]
+    for i, ((lbl, phi), start) in enumerate(zip(items_plot, cum_starts)):
+        end = start + phi
+        all_x.extend([start, end])
+        left = min(start, end)
+        width = abs(phi)
+        color = "#E11D48" if phi >= 0 else "#0284C7"
+        ax.barh(i, width, left=left, height=bar_h, color=color, edgecolor="none", zorder=3)
+        if i < len(items_plot) - 1:
+            ax.plot([end, end], [i + bar_h / 2, i + 1 - bar_h / 2], color="#94A3B8", linestyle=":", linewidth=1.0, zorder=2)
+
+    x_min, x_max = min(all_x), max(all_x)
+    x_span = max(x_max - x_min, 1000.0)
+    ax.set_xlim(x_min - 0.24 * x_span, x_max + 0.22 * x_span)
+
+    for i, ((_, phi), start) in enumerate(zip(items_plot, cum_starts)):
+        end = start + phi
+        sign = "+" if phi >= 0 else "-"
+        txt = f"{sign}₹{abs(phi):,.2f}"
+        color = "#BE123C" if phi >= 0 else "#0369A1"
+        if abs(phi) > 0.20 * x_span:
+            ax.text((start + end) / 2.0, i, txt, va="center", ha="center", color="#FFFFFF", fontweight="bold", fontsize=9.2, zorder=4)
+        elif phi >= 0:
+            ax.text(end + 0.015 * x_span, i, txt, va="center", ha="left", color=color, fontweight="bold", fontsize=9.0, zorder=4)
+        else:
+            ax.text(end - 0.015 * x_span, i, txt, va="center", ha="right", color=color, fontweight="bold", fontsize=9.0, zorder=4)
+
+    ax.axvline(expected_val, color="#64748B", linestyle="--", linewidth=1.1, zorder=1)
+    ax.axvline(final_fx, color="#0F172A", linestyle="--", linewidth=1.2, zorder=1)
+
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([lbl for lbl, _ in items_plot], fontsize=9.8, color="#1E293B")
+    ax.set_xlabel(f"Predicted Annual Premium (₹)   |   Baseline E[f(X)] = ₹{expected_val:,.2f}  →  f(x) = ₹{final_fx:,.2f}", fontsize=9.8, fontweight="semibold", labelpad=8)
+    ax.set_title("SHAP Waterfall Explanation — Sample Test Customer #0", fontweight="bold", pad=14)
+    ax.grid(axis="x", linestyle=":", alpha=0.45, zorder=0)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
     plt.tight_layout()
-    plt.savefig(ASSETS_DIR / "shap_waterfall_example.png", dpi=170, bbox_inches="tight")
+    plt.savefig(ASSETS_DIR / "shap_waterfall_example.png", dpi=180, bbox_inches="tight")
     plt.close("all")
 
     # Persist lightweight exact explainer metadata for live Streamlit waterfall/table
