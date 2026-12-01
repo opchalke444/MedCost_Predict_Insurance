@@ -1,0 +1,5 @@
+Model,Best Params,Tuned CV MAE,Tuned CV RMSE,Tuned CV R2
+Ridge Regression,"{""alpha"": 1.0}",467.07,585.42,0.96435
+Lasso Regression,"{""alpha"": 0.1}",467.09,585.38,0.96435
+Gradient Boosting,"{""learning_rate"": 0.1, ""max_depth"": 2, ""n_estimators"": 250}",473.05,593.55,0.96334
+Random Forest,"{""max_depth"": 16, ""min_samples_split"": 2, ""n_estimators"": 300}",619.71,793.9,0.93451

@@ -1,0 +1,8 @@
+feature,R2_with_other_features,VIF
+bmi,0.9889,90.23
+weight_kg,0.9865,73.88
+height_cm,0.9467,18.75
+age,0.0012,1.0
+previous_surgeries,0.0002,1.0
+sum_insured,0.0008,1.0
+policy_term,0.0008,1.0

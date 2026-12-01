@@ -1,0 +1,6 @@
+Feature Set,Feature Count,CV MAE,CV RMSE,CV R2
+All 14 Features (Height + Weight + BMI),14,467.07,585.42,0.96435
+Engineered (+ Age×BMI + Risk Count),16,467.39,585.78,0.9643
+BMI Only (Drop Height & Weight),12,473.66,594.87,0.96318
+Height + Weight Only (Drop BMI),13,480.46,603.77,0.96206
+Pruned Weak Features (Drop Gender & Asthma),12,487.33,612.3,0.96097

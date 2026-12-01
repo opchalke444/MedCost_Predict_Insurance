@@ -1,0 +1,10 @@
+{
+  "n_calibration": 1000,
+  "n_test": 1000,
+  "q_80": 732.01,
+  "emp_coverage_80": 78.3,
+  "q_90": 961.98,
+  "emp_coverage_90": 89.4,
+  "q_95": 1131.21,
+  "emp_coverage_95": 94.5
+}

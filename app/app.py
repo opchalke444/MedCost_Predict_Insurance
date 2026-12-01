@@ -1,17 +1,24 @@
 """MedCostPredict — Indian Individual Health Insurance Premium Estimator.
 
-Educational Streamlit application that loads a fitted scikit-learn Pipeline
-trained on synthetic Indian health-insurance data and estimates an annual
-premium in Indian Rupees (INR). No login, database, or user-input storage.
+Applied ML demonstration built with Streamlit and scikit-learn:
+  1. Premium Prediction with Split Conformal Intervals & Live SHAP Breakdown
+  2. 7-Model Cross-Validation & GridSearchCV Hyperparameter Tuning Performance
+  3. Global & Local SHAP Explainability
+  4. Dataset EDA, Multicollinearity (VIF) & Feature Ablation Analysis
+  5. Prediction Reliability, Conformal Coverage & Subgroup Error Analysis
+
+No login, database, or user-input storage. Educational synthetic-data demo only.
 """
 
 from __future__ import annotations
 
 import base64
+import json
 from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -20,7 +27,11 @@ import streamlit as st
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = PROJECT_ROOT / "models" / "best_health_insurance_model.joblib"
-LOGO_PATH = PROJECT_ROOT / "assets" / "medcost_logo.png"
+SHAP_ARTIFACTS_PATH = PROJECT_ROOT / "models" / "shap_explainer_artifacts.joblib"
+CONFORMAL_META_PATH = PROJECT_ROOT / "models" / "conformal_metadata.json"
+REPORTS_DIR = PROJECT_ROOT / "reports"
+ASSETS_DIR = PROJECT_ROOT / "assets"
+LOGO_PATH = ASSETS_DIR / "medcost_logo.png"
 
 APP_NAME = "MedCostPredict"
 APP_SUBTITLE = "Indian Individual Health Insurance Premium Estimator"
@@ -58,7 +69,7 @@ DATASET_RANGES = {
 
 
 # ---------------------------------------------------------------------------
-# Pure Helpers (Formatting, BMI, Validation, DataFrame Construction, Predict)
+# Pure Helpers (Formatting, BMI, Validation, Inference, SHAP, Conformal)
 # ---------------------------------------------------------------------------
 def format_inr(amount: float, decimals: int = 2) -> str:
     """Format a numeric amount in Indian Rupee (lakhs/crores) grouping."""
@@ -127,11 +138,7 @@ def validate_inputs(
     sum_insured: int | float | None,
     policy_term: int | float | None,
 ) -> tuple[list[str], list[str]]:
-    """Validate user inputs against physical constraints and training schema.
-
-    Returns (errors, warnings). Errors block prediction; warnings alert the user
-    when inputs lie outside the ranges represented in the synthetic dataset.
-    """
+    """Validate user inputs against physical constraints and training schema."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -268,13 +275,80 @@ def predict_across_coverage(pipeline: Any, base_row: pd.DataFrame) -> dict[int, 
     return results
 
 
+def compute_conformal_interval(
+    prediction: float, half_width_q: float
+) -> tuple[float, float]:
+    """Return non-negative split conformal interval [y_hat - q, y_hat + q]."""
+    low = max(0.0, float(prediction) - float(half_width_q))
+    high = float(prediction) + float(half_width_q)
+    return low, high
+
+
+def compute_shap_contributions(
+    pipeline: Any, shap_artifacts: dict[str, Any] | None, input_df: pd.DataFrame
+) -> tuple[float, list[tuple[str, Any, float]]] | None:
+    """Compute exact per-feature additive SHAP contributions for a single input row."""
+    if not shap_artifacts or shap_artifacts.get("coef") is None:
+        return None
+    preprocessor = pipeline.named_steps["preprocessor"]
+    xt = preprocessor.transform(input_df)[0]
+    phi_t = np.asarray(shap_artifacts["coef"], dtype=float) * (
+        xt - np.asarray(shap_artifacts["bg_mean_t"], dtype=float)
+    )
+    expected_val = float(shap_artifacts["expected_value"])
+    contribs: list[tuple[str, Any, float]] = []
+    for col in shap_artifacts["orig_cols"]:
+        idxs = shap_artifacts["group_indices"][col]
+        phi_col = float(np.sum(phi_t[idxs]))
+        raw_val = input_df[col].iloc[0]
+        contribs.append((col, raw_val, phi_col))
+    contribs.sort(key=lambda item: abs(item[2]), reverse=True)
+    return expected_val, contribs
+
+
 # ---------------------------------------------------------------------------
-# Cached Model Loader
+# Cached Loaders
 # ---------------------------------------------------------------------------
 @st.cache_resource(show_spinner="Loading trained ML pipeline...")
 def load_model(model_path: str) -> Any:
     """Load and cache the fitted scikit-learn pipeline from disk."""
     return joblib.load(model_path)
+
+
+@st.cache_resource
+def load_shap_artifacts(path_str: str) -> dict[str, Any] | None:
+    """Load cached SHAP explainer background metadata if present."""
+    p = Path(path_str)
+    if not p.exists():
+        return None
+    return joblib.load(p)
+
+
+@st.cache_data
+def load_conformal_metadata(path_str: str) -> dict[str, Any] | None:
+    """Load split conformal calibration quantiles and coverage stats."""
+    p = Path(path_str)
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@st.cache_data
+def load_report_csv(filename: str) -> pd.DataFrame | None:
+    """Load a report CSV from reports/ if available."""
+    p = REPORTS_DIR / filename
+    if not p.exists():
+        return None
+    return pd.read_csv(p)
+
+
+@st.cache_data
+def load_json_report(filename: str) -> dict[str, Any] | None:
+    """Load a JSON summary from reports/ if available."""
+    p = REPORTS_DIR / filename
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @st.cache_data
@@ -342,10 +416,10 @@ def inject_custom_css() -> None:
                         linear-gradient(135deg, #0F172A 0%, #134E4A 58%, #0D9488 100%);
             border-radius: 18px;
             overflow: hidden;
-            padding: 1.65rem 1.9rem;
+            padding: 1.55rem 1.85rem;
             color: #FFFFFF;
             margin-top: 0.2rem;
-            margin-bottom: 1.15rem;
+            margin-bottom: 1.05rem;
             box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.42);
             display: flex;
             align-items: center;
@@ -452,7 +526,7 @@ def inject_custom_css() -> None:
             color: #0F766E;
         }
         .mc-result-price {
-            font-size: 2.4rem;
+            font-size: 2.35rem;
             font-weight: 800;
             color: #0F172A;
             letter-spacing: -0.025em;
@@ -464,11 +538,57 @@ def inject_custom_css() -> None:
             font-weight: 500;
             color: #475569;
         }
+        .mc-interval-pill {
+            display: inline-block;
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            color: #065F46;
+            border-radius: 10px;
+            padding: 0.36rem 0.72rem;
+            font-size: 0.82rem;
+            font-weight: 650;
+            margin-top: 0.35rem;
+            margin-bottom: 0.25rem;
+        }
         .mc-result-meta {
             font-size: 0.85rem;
             color: #475569;
             margin-top: 0.35rem;
             line-height: 1.5;
+        }
+
+        /* Non-truncating KPI grid for research tabs */
+        .mc-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .mc-kpi-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 0.95rem 1.1rem;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+        }
+        .mc-kpi-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748B;
+        }
+        .mc-kpi-val {
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #0F172A;
+            margin-top: 0.22rem;
+        }
+        .mc-kpi-sub {
+            font-size: 0.77rem;
+            color: #0F766E;
+            margin-top: 0.15rem;
+            font-weight: 600;
         }
 
         /* Pre-submit guide steps */
@@ -600,7 +720,7 @@ def inject_custom_css() -> None:
             border-color: #A7F3D0;
         }
 
-        /* Comparison bar rows */
+        /* Comparison & SHAP bar rows */
         .mc-bar-list {
             display: flex;
             flex-direction: column;
@@ -649,6 +769,12 @@ def inject_custom_css() -> None:
         }
         .mc-bar-row.active .mc-bar-fill {
             background: linear-gradient(90deg, #0D9488, #14B8A6);
+        }
+        .mc-shap-pos {
+            background: linear-gradient(90deg, #E11D48, #FB7185) !important;
+        }
+        .mc-shap-neg {
+            background: linear-gradient(90deg, #0D9488, #2DD4BF) !important;
         }
 
         /* Primary CTA button */
@@ -719,9 +845,7 @@ def render_bmi_gauge_html(bmi: float | None, label_text: str) -> str:
     """
 
 
-def render_comparison_bars_html(
-    items: list[tuple[str, float, bool]],
-) -> str:
+def render_comparison_bars_html(items: list[tuple[str, float, bool]]) -> str:
     """Render clean horizontal bar comparison rows for terms or coverage tiers."""
     max_val = max((val for _, val, _ in items), default=1.0) or 1.0
     rows_html = '<div class="mc-bar-list">'
@@ -742,67 +866,47 @@ def render_comparison_bars_html(
     return rows_html
 
 
-def render_app() -> None:
-    """Render the MedCostPredict Streamlit application."""
-    st.set_page_config(
-        page_title=f"{APP_NAME} — {APP_SUBTITLE}",
-        page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🩺",
-        layout="wide",
+def render_shap_bars_html(
+    expected_val: float, contribs: list[tuple[str, Any, float]], final_pred: float
+) -> str:
+    """Render additive per-customer SHAP contribution bars."""
+    top = contribs[:8]
+    max_abs = max((abs(c[2]) for c in top), default=1.0) or 1.0
+    html = (
+        f'<div class="mc-card-sub" style="margin-bottom:0.55rem;">'
+        f"Baseline <b>E[f(X)] = {format_inr(expected_val, 2)}</b> → "
+        f"Model Output <b>f(x) = {format_inr(final_pred, 2)}</b> "
+        f"(top {len(top)} feature contributions φᵢ shown)</div>"
+        '<div class="mc-bar-list">'
     )
-    inject_custom_css()
-    init_default_state()
-
-    logo_uri = load_logo_data_uri(str(LOGO_PATH))
-    if logo_uri:
-        logo_markup = f'<img src="{logo_uri}" alt="MedCostPredict logo" />'
-    else:
-        logo_markup = (
-            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D9488" '
-            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-            '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
-            '<path d="M9 12h6"/><path d="M12 9v6"/></svg>'
+    for col, raw_val, phi in top:
+        val_disp = f"{raw_val:.2f}" if isinstance(raw_val, (float, np.floating)) else str(raw_val)
+        pct = max(5.0, min(100.0, (abs(phi) / max_abs) * 100.0))
+        sign = "+" if phi >= 0 else "-"
+        cls = "mc-shap-pos" if phi >= 0 else "mc-shap-neg"
+        color = "#BE123C" if phi >= 0 else "#0F766E"
+        html += (
+            '<div class="mc-bar-row">'
+            '<div class="mc-bar-head">'
+            f'<span class="mc-bar-label">{col} = <code>{val_disp}</code></span>'
+            f'<span class="mc-bar-val" style="color:{color};">{sign}{format_inr(abs(phi), 2)}</span>'
+            "</div>"
+            f'<div class="mc-bar-bg"><div class="mc-bar-fill {cls}" style="width:{pct:.1f}%;"></div></div>'
+            "</div>"
         )
+    html += "</div>"
+    return html
 
-    # A. Hero Header (all 4 corners cleanly rounded)
-    st.markdown(
-        f"""
-        <div class="mc-hero">
-            <div class="mc-hero-left">
-                <div class="mc-hero-brand">
-                    <div class="mc-hero-icon">{logo_markup}</div>
-                    <h1 class="mc-hero-title">{APP_NAME}</h1>
-                </div>
-                <p class="mc-hero-sub">
-                    {APP_SUBTITLE}. Enter individual health, lifestyle, and coverage details to
-                    generate an illustrative annual premium estimate in Indian Rupees (INR).
-                </p>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
-    # Check & load model
-    if not MODEL_PATH.exists():
-        st.error(
-            f"**Model file not found at:** `{MODEL_PATH}`\n\n"
-            "Please run the notebook "
-            "(`notebooks/Indian_Health_Insurance_Premium_Prediction_Colab.ipynb`) from top to "
-            "bottom and copy `best_health_insurance_model.joblib` into the `models/` directory."
-        )
-        st.stop()
-
-    try:
-        pipeline = load_model(str(MODEL_PATH))
-    except Exception as exc:
-        st.error(
-            f"Unable to load the saved model from `{MODEL_PATH}`.\n\n"
-            f"Error details: `{exc}`\n\n"
-            "Ensure Python and scikit-learn versions match the training environment."
-        )
-        st.stop()
-
-    # Main 2-column workspace: Inputs (left) | Estimate & Breakdown (right)
+# ---------------------------------------------------------------------------
+# Tab Renderers
+# ---------------------------------------------------------------------------
+def render_prediction_tab(
+    pipeline: Any,
+    shap_artifacts: dict[str, Any] | None,
+    conformal_meta: dict[str, Any] | None,
+) -> None:
+    """Tab 1: Premium Prediction with conformal interval & live SHAP breakdown."""
     input_col, output_col = st.columns([1.2, 1.0], gap="large")
 
     with input_col:
@@ -812,7 +916,6 @@ def render_app() -> None:
             enter_to_submit=False,
             border=False,
         ):
-            # B. Personal Details Card
             with st.container(border=True):
                 st.markdown(
                     '<div class="mc-card-title"><span class="mc-step-dot">1</span>Personal &amp; Body Metrics</div>'
@@ -869,7 +972,6 @@ def render_app() -> None:
                     unsafe_allow_html=True,
                 )
 
-            # C & D. Health Indicators & Lifestyle Card
             with st.container(border=True):
                 st.markdown(
                     '<div class="mc-card-title"><span class="mc-step-dot">2</span>Health Indicators &amp; Lifestyle</div>'
@@ -878,44 +980,14 @@ def render_app() -> None:
                 )
                 h_c1, h_c2, h_c3 = st.columns(3)
                 with h_c1:
-                    diabetes = st.segmented_control(
-                        "Diabetes",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_diabetes",
-                    )
-                    asthma = st.segmented_control(
-                        "Asthma",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_asthma",
-                    )
+                    diabetes = st.segmented_control("Diabetes", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_diabetes")
+                    asthma = st.segmented_control("Asthma", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_asthma")
                 with h_c2:
-                    blood_pressure = st.segmented_control(
-                        "Blood Pressure",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_bp",
-                    )
-                    smoking = st.segmented_control(
-                        "Smoking",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_smoking",
-                    )
+                    blood_pressure = st.segmented_control("Blood Pressure", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_bp")
+                    smoking = st.segmented_control("Smoking", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_smoking")
                 with h_c3:
-                    heart_disease = st.segmented_control(
-                        "Heart Disease",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_heart",
-                    )
-                    alcohol_consumption = st.segmented_control(
-                        "Alcohol Consumption",
-                        options=YES_NO_OPTIONS,
-                        selection_mode="single",
-                        key="ctrl_alcohol",
-                    )
+                    heart_disease = st.segmented_control("Heart Disease", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_heart")
+                    alcohol_consumption = st.segmented_control("Alcohol Consumption", options=YES_NO_OPTIONS, selection_mode="single", key="ctrl_alcohol")
 
                 previous_surgeries = st.number_input(
                     "Previous Surgeries",
@@ -926,7 +998,6 @@ def render_app() -> None:
                     help="Non-negative whole number. Synthetic dataset range: 0 to 3.",
                 )
 
-            # E. Policy & Coverage Card
             with st.container(border=True):
                 st.markdown(
                     '<div class="mc-card-title"><span class="mc-step-dot">3</span>Policy &amp; Coverage</div>'
@@ -951,10 +1022,9 @@ def render_app() -> None:
             submitted = st.form_submit_button(
                 "Estimate Annual Premium",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             )
 
-    # Right column: Result & Contextual Breakdown
     with output_col:
         if not submitted:
             with st.container(border=True):
@@ -969,18 +1039,18 @@ def render_app() -> None:
                         <div class="mc-result-eyebrow">Live Model Output Preview</div>
                         <div class="mc-result-price">₹ — — <span class="mc-result-unit">/ year</span></div>
                         <div class="mc-result-meta">
-                            Your personalized annual premium estimate, BMI classification, and
-                            multi-term / coverage comparisons will appear here.
+                            Your personalized annual premium estimate, 90% conformal uncertainty interval,
+                            and per-feature SHAP explanation will appear here.
                         </div>
                     </div>
                     <div class="mc-guide-list">
                         <div class="mc-guide-item">
                             <div class="mc-guide-num">1</div>
-                            <div class="mc-guide-text"><b>Automatic BMI:</b> Computed directly from your height and weight with a WHO range indicator.</div>
+                            <div class="mc-guide-text"><b>Automatic BMI:</b> Computed directly from height and weight with a WHO reference gauge.</div>
                         </div>
                         <div class="mc-guide-item">
                             <div class="mc-guide-num">2</div>
-                            <div class="mc-guide-text"><b>Term &amp; Cover Explorer:</b> Compare 2–10 year terms and ₹3L–₹20L coverage tiers side by side.</div>
+                            <div class="mc-guide-text"><b>SHAP &amp; Conformal Interval:</b> Explains which features pushed the estimate up or down plus calibrated uncertainty bounds.</div>
                         </div>
                         <div class="mc-guide-item">
                             <div class="mc-guide-num">3</div>
@@ -1041,6 +1111,19 @@ def render_app() -> None:
                 monthly_equivalent = estimated_annual_premium / 12.0
                 term_estimates = predict_across_terms(pipeline, input_df)
                 coverage_estimates = predict_across_coverage(pipeline, input_df)
+                shap_res = compute_shap_contributions(pipeline, shap_artifacts, input_df)
+
+                interval_html = ""
+                if conformal_meta and "q_90" in conformal_meta:
+                    q90 = float(conformal_meta["q_90"])
+                    low90, high90 = compute_conformal_interval(estimated_annual_premium, q90)
+                    emp_cov = conformal_meta.get("emp_coverage_90", 89.4)
+                    interval_html = (
+                        f'<div class="mc-interval-pill">'
+                        f'90% Conformal Interval: {format_inr(low90, 2)} – {format_inr(high90, 2)} '
+                        f'(±{format_inr(q90, 2)} · {emp_cov:.1f}% test coverage)'
+                        f"</div>"
+                    )
 
                 st.markdown(
                     f"""
@@ -1050,6 +1133,7 @@ def render_app() -> None:
                             {format_inr(estimated_annual_premium, decimals=2)}
                             <span class="mc-result-unit">/ year</span>
                         </div>
+                        {interval_html}
                         <div class="mc-result-meta">
                             Equivalent to ~<b>{format_inr(monthly_equivalent, decimals=0)}/month</b>
                             (annual ÷ 12, for orientation only)<br>
@@ -1061,11 +1145,10 @@ def render_app() -> None:
                     unsafe_allow_html=True,
                 )
 
-                # Interactive Comparison Tabs & Active Profile Chips
                 with st.container(border=True):
                     st.markdown(
-                        '<div class="mc-card-title">Interactive Comparison &amp; Profile Summary</div>'
-                        '<div class="mc-card-sub">Explore how policy term and sum insured affect this exact profile.</div>',
+                        '<div class="mc-card-title">Prediction Breakdown &amp; Comparisons</div>'
+                        '<div class="mc-card-sub">Inspect individual SHAP drivers, policy terms, and coverage tiers.</div>',
                         unsafe_allow_html=True,
                     )
 
@@ -1094,7 +1177,19 @@ def render_app() -> None:
                     )
                     st.markdown(chips_html, unsafe_allow_html=True)
 
-                    tab_terms, tab_cover = st.tabs(["Policy Terms (2–10 Yrs)", "Coverage Tiers (₹3L–₹20L)"])
+                    tab_shap, tab_terms, tab_cover = st.tabs(
+                        ["Individual SHAP", "Policy Terms (2–10 Yrs)", "Coverage Tiers (₹3L–₹20L)"]
+                    )
+                    with tab_shap:
+                        if shap_res:
+                            exp_val, contribs = shap_res
+                            st.markdown(
+                                render_shap_bars_html(exp_val, contribs, estimated_annual_premium),
+                                unsafe_allow_html=True,
+                            )
+                            st.caption("SHAP explains how this model arrived at its estimate; it does not prove medical causation.")
+                        else:
+                            st.info("Run `python src/ml_pipeline.py` to generate SHAP explainer artifacts.")
                     with tab_terms:
                         term_items = [
                             (f"{t}-Year Term", term_estimates[t], t == int(policy_term))
@@ -1110,31 +1205,326 @@ def render_app() -> None:
 
                 st.info(
                     "**Model Estimate Disclaimer:** Trained on synthetic data. "
-                    "Not an actual Indian insurer quotation, underwriting decision, or guaranteed premium."
+                    "Both point estimates and conformal intervals reflect synthetic model uncertainty—not an actual Indian insurer quotation."
                 )
 
-    # Bottom Expandable Documentation
-    with st.expander("How MedCostPredict Works · Model Metrics & Limitations"):
-        exp_c1, exp_c2 = st.columns(2, gap="large")
-        with exp_c1:
+
+def render_model_performance_tab() -> None:
+    """Tab 2: 7-Model CV Comparison, GridSearchCV Tuning & Untouched Test Metrics."""
+    test_df = load_report_csv("test_metrics.csv")
+    cv_df = load_report_csv("model_comparison.csv")
+    tuning_df = load_report_csv("tuning_results.csv")
+    alpha_df = load_report_csv("ridge_alpha_curve.csv")
+
+    if test_df is not None and not test_df.empty:
+        row = test_df.iloc[0]
+        st.markdown(
+            f"""
+            <div class="mc-kpi-grid">
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Selected Model (Tuned)</div>
+                    <div class="mc-kpi-val">{row.get("Model", "Ridge Regression")}</div>
+                    <div class="mc-kpi-sub">Selected by lowest 5-fold CV MAE</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Test MAE / MedAE</div>
+                    <div class="mc-kpi-val">{format_inr(row["MAE"], 2)}</div>
+                    <div class="mc-kpi-sub">Median AE: {format_inr(row.get("MedAE", 0.0), 2)}</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Test RMSE / MAPE</div>
+                    <div class="mc-kpi-val">{format_inr(row["RMSE"], 2)}</div>
+                    <div class="mc-kpi-sub">MAPE: {row.get("MAPE", 0.0):.2f}%</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Test R² Score</div>
+                    <div class="mc-kpi-val">{row["R2"]:.4f}</div>
+                    <div class="mc-kpi-sub">Evaluated once on 1,000 test rows</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    c1, c2 = st.columns([1.05, 1.0], gap="large")
+    with c1:
+        with st.container(border=True):
             st.markdown(
-                """
-                **Model Selection & Pipeline**
-                - **Pipeline:** `SimpleImputer` + `StandardScaler` (numeric) and `SimpleImputer` + `OneHotEncoder` (categorical) paired with **Ridge Regression** (`alpha=1.0`).
-                - **Selection Criterion:** Lowest 5-fold cross-validation MAE (`₹467.07`) among Ridge Regression, Gradient Boosting (`₹536.69`), Random Forest (`₹620.76`), and KNN Regressor (`₹930.44`).
-                - **Untouched Test Set (1,000 rows):** MAE `₹484.23`, RMSE `₹601.48`, R² `0.9646`.
-                """
+                '<div class="mc-card-title">7-Model 5-Fold Cross-Validation Comparison</div>'
+                '<div class="mc-card-sub">Preprocessing (`SimpleImputer`, `StandardScaler`, `OneHotEncoder`) is fitted strictly inside each CV fold to avoid leakage.</div>',
+                unsafe_allow_html=True,
             )
-        with exp_c2:
+            if cv_df is not None:
+                st.dataframe(cv_df.round(3), width="stretch", hide_index=True)
+            cv_img = ASSETS_DIR / "model_cv_comparison.png"
+            if cv_img.exists():
+                st.image(str(cv_img), width="stretch")
+
+    with c2:
+        with st.container(border=True):
             st.markdown(
-                """
-                **Important Concepts & Responsible Use**
-                - **Annual Premium:** Yearly estimated cost (`annual_premium`), not total multi-year outlay.
-                - **Sum Insured:** Coverage cap (`₹3L`–`₹20L`), not the premium.
-                - **Synthetic Data Limitation:** Patterns reflect illustrative synthetic data assumptions, not real-world IRDAI tariffs or insurer underwriting rules.
-                - **Privacy:** Zero login, zero database, and zero logging of health answers.
-                """
+                '<div class="mc-card-title">GridSearchCV Hyperparameter Tuning</div>'
+                '<div class="mc-card-sub">Tuned exclusively on the 4,000-row training split; the 1,000-row test set stayed untouched.</div>',
+                unsafe_allow_html=True,
             )
+            if tuning_df is not None:
+                st.dataframe(tuning_df, width="stretch", hide_index=True)
+            alpha_img = ASSETS_DIR / "ridge_alpha_tuning.png"
+            if alpha_img.exists():
+                st.image(str(alpha_img), width="stretch")
+            if alpha_df is not None:
+                with st.expander("View Ridge Alpha Curve Table (α ∈ {0.001 .. 100})"):
+                    st.dataframe(alpha_df.round(4), width="stretch", hide_index=True)
+
+
+def render_explainability_tab() -> None:
+    """Tab 3: Global SHAP, Sample Waterfall & Permutation Importance."""
+    shap_df = load_report_csv("shap_global_importance.csv")
+    perm_df = load_report_csv("permutation_importance.csv")
+
+    with st.container(border=True):
+        st.markdown(
+            '<div class="mc-card-title">Explainable AI (SHAP) Framework</div>'
+            '<div class="mc-card-sub">Additive attribution: <b>f(x) = E[f(X)] + Σ φᵢ</b>, decomposing every prediction into baseline expectation plus feature contributions.</div>',
+            unsafe_allow_html=True,
+        )
+        st.info(
+            "**Interpretation Rule:** SHAP explains **how the trained Ridge model arrives at its prediction**—it does not establish real-world medical or actuarial causation."
+        )
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        with st.container(border=True):
+            st.markdown('<div class="mc-card-title">Global SHAP Summary Plot</div>', unsafe_allow_html=True)
+            img = ASSETS_DIR / "shap_summary.png"
+            if img.exists():
+                st.image(str(img), width="stretch")
+            if shap_df is not None:
+                st.dataframe(shap_df.round(2), width="stretch", hide_index=True)
+    with c2:
+        with st.container(border=True):
+            st.markdown('<div class="mc-card-title">Sample Customer SHAP Waterfall &amp; Permutation Importance</div>', unsafe_allow_html=True)
+            wf = ASSETS_DIR / "shap_waterfall_example.png"
+            if wf.exists():
+                st.image(str(wf), width="stretch")
+            perm_img = ASSETS_DIR / "permutation_importance.png"
+            if perm_img.exists():
+                st.image(str(perm_img), width="stretch")
+            if perm_df is not None:
+                with st.expander("Permutation Importance Table"):
+                    st.dataframe(perm_df.round(3), width="stretch", hide_index=True)
+
+
+def render_eda_tab() -> None:
+    """Tab 4: Dataset Analysis (EDA, Outliers, Multicollinearity VIF & Feature Ablation)."""
+    eda = load_json_report("eda_summary.json")
+    vif_df = load_report_csv("vif_multicollinearity.csv")
+    feat_df = load_report_csv("feature_experiments.csv")
+
+    if eda:
+        ts = eda["target_stats"]
+        st.markdown(
+            f"""
+            <div class="mc-kpi-grid">
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Dataset Shape</div>
+                    <div class="mc-kpi-val">{eda["rows"]:,} × {eda["columns"]}</div>
+                    <div class="mc-kpi-sub">{eda["missing_values"]} missing · {eda["duplicate_rows"]} duplicates</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Annual Premium Mean</div>
+                    <div class="mc-kpi-val">{format_inr(ts["mean"], 2)}</div>
+                    <div class="mc-kpi-sub">Median: {format_inr(ts["median"], 2)} (Skew: {ts["skewness"]:.2f})</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">Premium Range</div>
+                    <div class="mc-kpi-val">{format_inr(ts["min"], 0)} – {format_inr(ts["max"], 0)}</div>
+                    <div class="mc-kpi-sub">Std Dev: {format_inr(ts["std"], 2)}</div>
+                </div>
+                <div class="mc-kpi-card">
+                    <div class="mc-kpi-label">IQR Upper Outliers</div>
+                    <div class="mc-kpi-val">{ts["iqr_outlier_count"]} rows</div>
+                    <div class="mc-kpi-sub">Above fence {format_inr(ts["upper_fence"], 0)}</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with st.container(border=True):
+        st.markdown(
+            '<div class="mc-card-title">Exploratory Data Analysis Overview</div>'
+            '<div class="mc-card-sub">Distribution, age/BMI/coverage relationships, smoking/diabetes shifts, and Pearson correlation matrix (correlation does not imply causation).</div>',
+            unsafe_allow_html=True,
+        )
+        eda_img = ASSETS_DIR / "eda_overview.png"
+        if eda_img.exists():
+            st.image(str(eda_img), width="stretch")
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="mc-card-title">Multicollinearity Check (VIF on Training Numeric Features)</div>'
+                '<div class="mc-card-sub">Because BMI = Weight / (Height/100)², height, weight, and BMI exhibit high VIF—making L2 regularization (Ridge) valuable for coefficient stability.</div>',
+                unsafe_allow_html=True,
+            )
+            if vif_df is not None:
+                st.dataframe(vif_df, width="stretch", hide_index=True)
+    with c2:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="mc-card-title">Feature Engineering &amp; Ablation (5-Fold CV)</div>'
+                '<div class="mc-card-sub">Experimentally comparing all 14 features vs BMI-only, Height+Weight-only, pruned weak features, and interaction terms.</div>',
+                unsafe_allow_html=True,
+            )
+            if feat_df is not None:
+                st.dataframe(feat_df, width="stretch", hide_index=True)
+            fab_img = ASSETS_DIR / "feature_ablation.png"
+            if fab_img.exists():
+                st.image(str(fab_img), width="stretch")
+
+
+def render_reliability_tab() -> None:
+    """Tab 5: Split Conformal Prediction Intervals, Residual Diagnostics & Subgroup Errors."""
+    conf_df = load_report_csv("conformal_intervals.csv")
+    age_err = load_report_csv("subgroup_errors_age.csv")
+    cov_err = load_report_csv("subgroup_errors_coverage.csv")
+
+    c1, c2 = st.columns([1.0, 1.1], gap="large")
+    with c1:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="mc-card-title">Split Conformal Prediction Intervals</div>'
+                '<div class="mc-card-sub">Calibrated on a 1,000-row calibration fold split from training data (`[ŷ - q, ŷ + q]`), then verified on the untouched 1,000-row test set.</div>',
+                unsafe_allow_html=True,
+            )
+            if conf_df is not None:
+                st.dataframe(conf_df, width="stretch", hide_index=True)
+            conf_img = ASSETS_DIR / "conformal_intervals.png"
+            if conf_img.exists():
+                st.image(str(conf_img), width="stretch")
+
+    with c2:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="mc-card-title">Actual vs Predicted &amp; Residual Distribution</div>'
+                '<div class="mc-card-sub">Checking homoscedasticity and error symmetry on the untouched test set.</div>',
+                unsafe_allow_html=True,
+            )
+            res_img = ASSETS_DIR / "actual_vs_predicted_and_residuals.png"
+            if res_img.exists():
+                st.image(str(res_img), width="stretch")
+
+    with st.container(border=True):
+        st.markdown(
+            '<div class="mc-card-title">Subgroup Error Analysis (Age Groups &amp; Coverage Tiers)</div>'
+            '<div class="mc-card-sub">Evaluating MAE, Median AE, RMSE, and MAPE across slices of the untouched test set.</div>',
+            unsafe_allow_html=True,
+        )
+        sub_img = ASSETS_DIR / "subgroup_error_analysis.png"
+        if sub_img.exists():
+            st.image(str(sub_img), width="stretch")
+        sc1, sc2 = st.columns(2, gap="large")
+        with sc1:
+            if age_err is not None:
+                st.markdown("**Error by Age Group**")
+                st.dataframe(age_err.round(2), width="stretch", hide_index=True)
+        with sc2:
+            if cov_err is not None:
+                st.markdown("**Error by Coverage Tier (`sum_insured`)**")
+                st.dataframe(cov_err.round(2), width="stretch", hide_index=True)
+
+    st.info(
+        "**Research Limitations & Responsible Use:** The dataset is synthetic and omits real Indian underwriting factors "
+        "(city/zone tiers, waiting periods, co-pay, GST, family floaters, and IRDAI actuarial filings). "
+        "Conformal intervals quantify uncertainty under the synthetic distribution only—never treat outputs as real market quotations."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Entry Point
+# ---------------------------------------------------------------------------
+def render_app() -> None:
+    """Render the MedCostPredict Streamlit application."""
+    st.set_page_config(
+        page_title=f"{APP_NAME} — {APP_SUBTITLE}",
+        page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🩺",
+        layout="wide",
+    )
+    inject_custom_css()
+    init_default_state()
+
+    logo_uri = load_logo_data_uri(str(LOGO_PATH))
+    if logo_uri:
+        logo_markup = f'<img src="{logo_uri}" alt="MedCostPredict logo" />'
+    else:
+        logo_markup = (
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0D9488" '
+            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+            '<path d="M9 12h6"/><path d="M12 9v6"/></svg>'
+        )
+
+    st.markdown(
+        f"""
+        <div class="mc-hero">
+            <div class="mc-hero-left">
+                <div class="mc-hero-brand">
+                    <div class="mc-hero-icon">{logo_markup}</div>
+                    <h1 class="mc-hero-title">{APP_NAME}</h1>
+                </div>
+                <p class="mc-hero-sub">
+                    {APP_SUBTITLE}. Enter individual health, lifestyle, and coverage details to
+                    generate an illustrative annual premium estimate, uncertainty interval, and ML explanation.
+                </p>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if not MODEL_PATH.exists():
+        st.error(
+            f"**Model file not found at:** `{MODEL_PATH}`\n\n"
+            "Please run `python src/ml_pipeline.py` (or the Colab notebook) "
+            "and ensure `best_health_insurance_model.joblib` is in `models/`."
+        )
+        st.stop()
+
+    try:
+        pipeline = load_model(str(MODEL_PATH))
+    except Exception as exc:
+        st.error(
+            f"Unable to load the saved model from `{MODEL_PATH}`.\n\n"
+            f"Error details: `{exc}`\n\n"
+            "Ensure Python and scikit-learn versions match the training environment."
+        )
+        st.stop()
+
+    shap_artifacts = load_shap_artifacts(str(SHAP_ARTIFACTS_PATH))
+    conformal_meta = load_conformal_metadata(str(CONFORMAL_META_PATH))
+
+    tab_pred, tab_perf, tab_xai, tab_eda, tab_rel = st.tabs(
+        [
+            "1. Premium Prediction",
+            "2. Model Performance",
+            "3. Model Explainability (SHAP)",
+            "4. Dataset Analysis (EDA)",
+            "5. Prediction Reliability",
+        ]
+    )
+
+    with tab_pred:
+        render_prediction_tab(pipeline, shap_artifacts, conformal_meta)
+    with tab_perf:
+        render_model_performance_tab()
+    with tab_xai:
+        render_explainability_tab()
+    with tab_eda:
+        render_eda_tab()
+    with tab_rel:
+        render_reliability_tab()
 
 
 if __name__ == "__main__":

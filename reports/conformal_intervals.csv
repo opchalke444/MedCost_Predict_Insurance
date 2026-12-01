@@ -1,0 +1,4 @@
+Target Coverage,Alpha,Conformal Half-Width q (₹),Full Interval Width 2q (₹),Empirical Test Coverage (%)
+80%,0.2,732.01,1464.01,78.3
+90%,0.1,961.98,1923.96,89.4
+95%,0.05,1131.21,2262.41,94.5

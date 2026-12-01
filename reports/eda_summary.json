@@ -1,0 +1,58 @@
+{
+  "rows": 5000,
+  "columns": 15,
+  "missing_values": 0,
+  "duplicate_rows": 0,
+  "target_stats": {
+    "mean": 11338.86,
+    "median": 11110.0,
+    "std": 3124.54,
+    "min": 4190.0,
+    "max": 22520.0,
+    "skewness": 0.3959,
+    "iqr": 4362.5,
+    "iqr_outlier_count": 31,
+    "upper_fence": 19933.75
+  },
+  "numeric_correlations_with_target": {
+    "sum_insured": 0.6679,
+    "age": 0.6163,
+    "bmi": 0.1514,
+    "weight_kg": 0.1297,
+    "previous_surgeries": 0.1185,
+    "policy_term": -0.0634,
+    "height_cm": -0.0658
+  },
+  "condition_mean_premiums": {
+    "diabetes": {
+      "No": 11019.15,
+      "Yes": 13505.23,
+      "diff": 2486.07
+    },
+    "blood_pressure": {
+      "No": 10974.56,
+      "Yes": 13158.63,
+      "diff": 2184.08
+    },
+    "heart_disease": {
+      "No": 11117.21,
+      "Yes": 14774.82,
+      "diff": 3657.61
+    },
+    "asthma": {
+      "No": 11271.85,
+      "Yes": 12095.09,
+      "diff": 823.24
+    },
+    "smoking": {
+      "No": 11226.37,
+      "Yes": 11946.54,
+      "diff": 720.17
+    },
+    "alcohol_consumption": {
+      "No": 11259.9,
+      "Yes": 11666.5,
+      "diff": 406.6
+    }
+  }
+}

@@ -2,64 +2,39 @@
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8.0-F7931E?logo=scikit-learn&logoColor=white)
+![SHAP](https://img.shields.io/badge/Explainability-SHAP%200.54.1-0D9488)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.56.0-FF4B4B?logo=streamlit&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-0D9488)
-![Status](https://img.shields.io/badge/Status-Educational%20Demo-0D9488)
 
-An end-to-end machine-learning project and interactive **Streamlit** web application that estimates an individual's **annual health-insurance premium** in Indian Rupees (INR, ₹) from demographic, health, lifestyle, and coverage inputs.
+An applied Machine Learning project and 5-tab **Streamlit** demonstration (`MedCostPredict`) that estimates an individual's **annual health-insurance premium** in Indian Rupees (INR, ₹), explains predictions using **SHAP**, quantifies uncertainty via **Split Conformal Prediction Intervals**, and evaluates **7 regression algorithms** with leak-free cross-validation and `GridSearchCV` hyperparameter tuning.
 
 > [!IMPORTANT]
-> **Synthetic Data Disclaimer:** This project is trained on a **5,000-row synthetic dataset** generated from illustrative assumptions. It is **not** an actual Indian insurer pricing engine, underwriting system, or guaranteed quotation. All predictions are illustrative educational estimates only.
+> **Synthetic Data Disclaimer:** This project is trained on a **5,000-row synthetic dataset** generated from illustrative assumptions. It is **not** an actual Indian insurer pricing engine, underwriting system, or guaranteed quotation. Neither point estimates nor conformal intervals guarantee market insurance premiums.
 
 ---
 
-## 1. Problem Statement & Objective
+## 1. End-to-End 8-Phase ML Architecture
 
-The objective of **MedCostPredict** is to deliver a reproducible regression workflow and clean web interface that:
-1. Cleans, validates, and explores a 5,000-row synthetic Indian individual health-insurance dataset in Google Colab / Jupyter.
-2. Compares four regression models using **5-fold cross-validation** on the training split without test-set leakage.
-3. Selects the best pipeline by **lowest mean CV MAE**, evaluates it once on an untouched 20% test set, and exports the complete preprocessing + estimator pipeline with `joblib`.
-4. Serves the trained pipeline in **MedCostPredict**, computing BMI automatically and presenting an estimated annual premium in INR without requiring login or storing user inputs.
+| Phase | Scope | Key Script / Artifacts |
+| :---: | :--- | :--- |
+| **1** | Exploratory Data Analysis & IQR Outlier Detection | `src/ml_pipeline.py` · `reports/eda_summary.json` · `assets/eda_overview.png` |
+| **2** | Feature Engineering, VIF Multicollinearity & CV Ablation | `reports/vif_multicollinearity.csv` · `reports/feature_experiments.csv` · `assets/feature_ablation.png` |
+| **3** | 7-Model 5-Fold Cross-Validation Comparison | `reports/model_comparison.csv` · `assets/model_cv_comparison.png` |
+| **4** | `GridSearchCV` Hyperparameter Tuning (Train Split Only) | `reports/tuning_results.csv` · `reports/ridge_alpha_curve.csv` · `assets/ridge_alpha_tuning.png` |
+| **5** | Untouched Test Metrics (`MAE`, `MedAE`, `RMSE`, `MAPE`, `R²`) & Subgroups | `reports/test_metrics.csv` · `reports/subgroup_errors_*.csv` · `assets/subgroup_error_analysis.png` |
+| **6** | Explainable AI (Global & Local SHAP + Waterfall) | `reports/shap_global_importance.csv` · `assets/shap_summary.png` · `assets/shap_waterfall_example.png` |
+| **7** | Split Conformal Prediction Intervals (80% / 90% / 95%) | `reports/conformal_intervals.csv` · `models/conformal_metadata.json` · `assets/conformal_intervals.png` |
+| **8** | Research Limitations, Viva Notes & 5-Tab Streamlit UI | `docs/VIVA_AND_RESEARCH_NOTES.md` · `app/app.py` |
 
----
-
-## 2. Synthetic Dataset Overview
-
-- **File:** `data/indian_individual_health_insurance_synthetic_5000_updated.csv`
-- **Size:** `5,000` rows × `15` columns (`0` missing values, `0` duplicate rows)
-- **Target (`annual_premium`):** Range `₹4,190.00` – `₹22,520.00` (mean `₹11,338.86`, median `₹11,110.00`, std `₹3,124.54`)
-
----
-
-## 3. Input Features & Target
-
-### Input Features (`14` columns)
-
-| Feature | Type / Categories | Observed Dataset Values / Range |
-| :--- | :--- | :--- |
-| `age` | Integer (years) | `18` – `75` (mean `46.48`) |
-| `gender` | Categorical | `Male`, `Female`, `Other` |
-| `height_cm` | Float (cm) | `140.0` – `195.0` |
-| `weight_kg` | Float (kg) | `35.0` – `119.4` |
-| `bmi` | Float (kg/m², auto-calculated) | `9.4` – `47.8` |
-| `diabetes` | Categorical | `No`, `Yes` |
-| `blood_pressure` | Categorical | `No`, `Yes` |
-| `heart_disease` | Categorical | `No`, `Yes` |
-| `asthma` | Categorical | `No`, `Yes` |
-| `smoking` | Categorical | `No`, `Yes` |
-| `alcohol_consumption` | Categorical | `No`, `Yes` |
-| `previous_surgeries` | Integer | `0`, `1`, `2`, `3` |
-| `sum_insured` | Integer (INR coverage) | `300000`, `500000`, `1000000`, `1500000`, `2000000` |
-| `policy_term` | Integer (years) | `2`, `3`, `5`, `10` |
-
-### Target Variable
-- **`annual_premium`** (`float64`, INR/year): Estimated **yearly** premium, not the cumulative outlay across the policy term. `sum_insured` represents the maximum coverage cap, not the premium.
+*(The original Colab notebook `notebooks/Indian_Health_Insurance_Premium_Prediction_Colab.ipynb` and original dataset `data/indian_individual_health_insurance_synthetic_5000_updated.csv` remain preserved and unmodified.)*
 
 ---
 
-## 4. Automatic BMI Calculation
+## 2. Dataset, Features & Automatic BMI
 
-Users never enter BMI manually. Both the notebook prediction helper and **MedCostPredict** compute BMI directly from height and weight:
+- **Shape:** `5,000` rows × `15` columns (`0` missing values, `0` duplicate rows)
+- **Target (`annual_premium`):** `₹4,190.00` – `₹22,520.00` (mean `₹11,338.86`, median `₹11,110.00`, skewness `0.3959`, `31` IQR upper outliers above `₹19,933.75`)
+- **14 Input Features:** `age` (18–75), `gender` (`Male`/`Female`/`Other`), `height_cm` (140–195), `weight_kg` (35–119.4), `bmi` (auto-calculated), `diabetes`, `blood_pressure`, `heart_disease`, `asthma`, `smoking`, `alcohol_consumption` (`No`/`Yes`), `previous_surgeries` (0–3), `sum_insured` (`₹3L`–`₹20L`), `policy_term` (`2`, `3`, `5`, `10` years).
 
 $$
 \text{BMI} = \frac{\text{Weight (kg)}}{\left(\text{Height (cm)} / 100\right)^2}
@@ -67,124 +42,145 @@ $$
 
 (`bmi = weight_kg / (height_cm / 100) ** 2`)
 
----
-
-## 5. Models & Preprocessing Pipeline
-
-All four models share an identical `ColumnTransformer` preprocessing pipeline to prevent data leakage:
-- **Numerical (`age`, `height_cm`, `weight_kg`, `bmi`, `previous_surgeries`, `sum_insured`, `policy_term`):** `SimpleImputer(strategy="median")` + `StandardScaler()`
-- **Categorical (`gender`, `diabetes`, `blood_pressure`, `heart_disease`, `asthma`, `smoking`, `alcohol_consumption`):** `SimpleImputer(strategy="most_frequent")` + `OneHotEncoder(handle_unknown="ignore")`
-
-Compared regressors:
-1. **Ridge Regression** (`alpha=1.0`)
-2. **Gradient Boosting Regressor** (`n_estimators=150`, `learning_rate=0.05`, `max_depth=3`, `random_state=42`)
-3. **Random Forest Regressor** (`n_estimators=300`, `random_state=42`)
-4. **K-Nearest Neighbors (KNN) Regressor** (`n_neighbors=7`, `weights="distance"`)
+![Exploratory Data Analysis Overview](assets/eda_overview.png)
 
 ---
 
-## 6. Evaluation Methodology & Metrics
+## 3. Multicollinearity (VIF) & Feature Ablation
 
-1. **80/20 Train/Test Split (`random_state=42`):** `4,000` training rows for cross-validation; `1,000` rows held out untouched for final evaluation.
-2. **5-Fold Cross-Validation (`KFold(n_splits=5, shuffle=True, random_state=42)`):** Preprocessing fits inside each fold. Lowest mean CV **MAE** selects the final model.
-3. **Metric Definitions:**
-   - **MAE:** Mean absolute error in INR ($\frac{1}{n}\sum |y_i - \hat{y}_i|$)
-   - **MSE:** Mean squared error in $\text{INR}^2$ ($\frac{1}{n}\sum (y_i - \hat{y}_i)^2$)
-   - **RMSE:** Root mean squared error in INR ($\sqrt{\text{MSE}}$)
-   - **R²:** Proportion of variance in `annual_premium` explained by the model
+Because BMI is algebraically derived from height and weight, numeric multicollinearity is high (`bmi` VIF = `90.23`, `weight_kg` VIF = `73.88`, `height_cm` VIF = `18.75`, while `age`, `previous_surgeries`, `sum_insured`, and `policy_term` all have VIF = `1.00`). Five-fold CV ablation with Ridge Regression (`alpha=1.0`) showed keeping all 14 features yields the lowest CV MAE:
 
----
-
-## 7. Actual Notebook Results
-
-### 5-Fold Cross-Validation (`reports/model_comparison.csv`)
-
-| Model | Mean CV MAE (₹) | Mean CV MSE | Mean CV RMSE (₹) | Mean CV R² |
+| Feature Set | Features | 5-Fold CV MAE (₹) | CV RMSE (₹) | CV R² |
 | :--- | :---: | :---: | :---: | :---: |
-| **Ridge Regression** *(Selected)* | **467.07** | **342,968.69** | **585.42** | **0.9643** |
-| Gradient Boosting | 536.69 | 463,001.27 | 680.19 | 0.9519 |
-| Random Forest | 620.76 | 632,416.10 | 795.01 | 0.9343 |
-| KNN Regressor | 930.44 | 1,499,642.67 | 1,224.31 | 0.8444 |
+| **All 14 Features (Height + Weight + BMI)** | **14** | **467.07** | **585.42** | **0.96435** |
+| Engineered (`+ Age×BMI + Risk Count`) | 16 | 467.39 | 585.78 | 0.96430 |
+| BMI Only (Drop Height & Weight) | 12 | 473.66 | 594.87 | 0.96318 |
+| Height + Weight Only (Drop BMI) | 13 | 480.46 | 603.77 | 0.96206 |
+| Pruned Weak Features (Drop Gender & Asthma) | 12 | 487.33 | 612.30 | 0.96097 |
 
-### Untouched 20% Test Set (`reports/test_metrics.csv`)
+![Feature Ablation Comparison](assets/feature_ablation.png)
 
-| Metric | Score |
-| :--- | :---: |
-| **Test MAE** | `₹484.23` (`484.2322`) |
-| **Test MSE** | `361,780.99` (`361780.9875`) |
-| **Test RMSE** | `₹601.48` (`601.4823`) |
-| **Test R²** | `0.9646` |
+---
 
-### Top Features by Permutation Importance (`reports/permutation_importance.csv`)
-1. `sum_insured` (`1,855.12 ± 47.28`)
-2. `age` (`1,468.40 ± 28.15`)
-3. `bmi` (`1,097.66 ± 37.68`)
-4. `weight_kg` (`523.81 ± 9.72`)
-5. `diabetes` (`250.17 ± 5.74`)
+## 4. 7-Model Comparison & `GridSearchCV` Tuning
 
-### Diagnostic Visuals
+All models share an identical leak-free `ColumnTransformer` (`SimpleImputer` + `StandardScaler` for numeric; `SimpleImputer` + `OneHotEncoder` for categorical) fitted inside each 5-fold CV fold on the `4,000`-row training split:
 
-![5-Fold Cross-Validation Model Comparison](assets/model_cv_comparison.png)
+| Model | Mean CV MAE (₹) | Mean CV RMSE (₹) | Mean CV R² |
+| :--- | :---: | :---: | :---: |
+| **Ridge Regression (`α=1.0`)** *(Selected)* | **467.07** | **585.42** | **0.964** |
+| Linear Regression | 467.10 | 585.38 | 0.964 |
+| Lasso Regression (`α=1.0`) | 467.47 | 585.84 | 0.964 |
+| Gradient Boosting (default) | 536.69 | 680.19 | 0.952 |
+| Random Forest | 620.76 | 795.01 | 0.934 |
+| KNN Regressor | 930.44 | 1,224.31 | 0.844 |
+| Dummy Regressor (mean baseline) | 2,499.74 | 3,106.08 | -0.001 |
+
+**`GridSearchCV` Tuned Results (`reports/tuning_results.csv`):**
+- **Ridge Regression** (`alpha=1.0` from `{0.001, 0.01, 0.1, 1.0, 10.0, 100.0}`): Tuned CV MAE **`₹467.07`**
+- **Lasso Regression** (`alpha=0.1`): Tuned CV MAE `₹467.09`
+- **Gradient Boosting** (`learning_rate=0.1, max_depth=2, n_estimators=250`): Tuned CV MAE improved from `₹536.69` → **`₹473.05`**
+- **Random Forest** (`max_depth=16, min_samples_split=2, n_estimators=300`): Tuned CV MAE `₹619.71`
+
+![5-Fold CV 7-Model Comparison](assets/model_cv_comparison.png)
+
+![Ridge Alpha Tuning Curve](assets/ridge_alpha_tuning.png)
+
+---
+
+## 5. Untouched Test Set, Explainability (SHAP) & Conformal Intervals
+
+Evaluated **once** on the untouched `1,000`-row test set:
+- **MAE:** `₹484.23` · **Median AE:** `₹420.99` · **RMSE:** `₹601.48` · **MAPE:** `4.66%` · **R²:** `0.9646`
+
+### Split Conformal Prediction Intervals (`reports/conformal_intervals.csv`)
+
+| Target Coverage | Half-Width `q` (₹) | Full Width `2q` (₹) | Empirical Test Coverage |
+| :---: | :---: | :---: | :---: |
+| `80%` | `₹732.01` | `₹1,464.01` | `78.3%` |
+| **`90%`** | **`₹961.98`** | **`₹1,923.96`** | **`89.4%`** |
+| `95%` | `₹1,131.21` | `₹2,262.41` | `94.5%` |
+
+![SHAP Summary Plot](assets/shap_summary.png)
+
+![SHAP Waterfall Example](assets/shap_waterfall_example.png)
+
+![Split Conformal Prediction Intervals](assets/conformal_intervals.png)
 
 ![Actual vs Predicted and Residual Distribution](assets/actual_vs_predicted_and_residuals.png)
 
-![Permutation Feature Importance](assets/permutation_importance.png)
+![Subgroup Error Analysis](assets/subgroup_error_analysis.png)
 
 ---
 
-## 8. Quick Start (Run Locally)
+## 6. Quick Start, ML Pipeline & Tests
 
-### Installation
 ```powershell
-# 1. Create and activate virtual environment (Windows PowerShell)
+# 1. Create and activate virtual environment
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 
 # 2. Install dependencies
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
 
-### Launch Streamlit App
-```powershell
+# 3. (Optional) Re-run the full 8-phase ML experimentation pipeline
+python -u src/ml_pipeline.py
+
+# 4. Run unit and headless Streamlit UI tests
+python -m unittest discover -s tests -v
+
+# 5. Launch the 5-tab Streamlit application
 streamlit run app/app.py
 ```
-Open the local URL shown in your terminal (typically `http://localhost:8501`).
-
-### Run Automated Tests
-```powershell
-python -m unittest discover -s tests -v
-```
-GitHub Actions CI (`.github/workflows/ci.yml`) runs this unit and headless Streamlit `AppTest` suite automatically on every push and pull request to `main`.
 
 ---
 
-## 9. Project Structure
+## 7. Project Structure
 
 ```text
 MedCost_Predict_Insurance/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── .streamlit/
-│   └── config.toml
+├── .github/workflows/ci.yml
+├── .streamlit/config.toml
 ├── app/
 │   └── app.py
 ├── assets/
 │   ├── actual_vs_predicted_and_residuals.png
+│   ├── conformal_intervals.png
+│   ├── eda_overview.png
+│   ├── feature_ablation.png
 │   ├── medcost_logo.png
 │   ├── model_cv_comparison.png
-│   └── permutation_importance.png
+│   ├── permutation_importance.png
+│   ├── ridge_alpha_tuning.png
+│   ├── shap_summary.png
+│   ├── shap_waterfall_example.png
+│   └── subgroup_error_analysis.png
 ├── data/
 │   └── indian_individual_health_insurance_synthetic_5000_updated.csv
+├── docs/
+│   └── VIVA_AND_RESEARCH_NOTES.md
 ├── models/
-│   └── best_health_insurance_model.joblib
+│   ├── best_health_insurance_model.joblib
+│   ├── conformal_metadata.json
+│   └── shap_explainer_artifacts.joblib
 ├── notebooks/
 │   └── Indian_Health_Insurance_Premium_Prediction_Colab.ipynb
 ├── reports/
+│   ├── conformal_intervals.csv
+│   ├── eda_summary.json
+│   ├── feature_experiments.csv
 │   ├── model_comparison.csv
 │   ├── permutation_importance.csv
-│   └── test_metrics.csv
+│   ├── ridge_alpha_curve.csv
+│   ├── shap_global_importance.csv
+│   ├── subgroup_errors_age.csv
+│   ├── subgroup_errors_coverage.csv
+│   ├── test_metrics.csv
+│   ├── tuning_results.csv
+│   └── vif_multicollinearity.csv
+├── src/
+│   └── ml_pipeline.py
 ├── tests/
 │   └── test_app.py
 ├── .gitignore
@@ -195,15 +191,7 @@ MedCost_Predict_Insurance/
 
 ---
 
-## 10. Limitations & Responsible Use
+## 8. Documentation & License
 
-- **Synthetic Data Only:** Relationships and term variations reflect synthetic data generation assumptions, not verified Indian insurance underwriting rules or IRDAI tariffs.
-- **No Coverage Guarantee:** Policy terms (`2`, `3`, `5`, or `10` years) do not guarantee lifetime coverage or renewal terms.
-- **Zero Data Storage:** The Streamlit app does not require authentication and does not save, log, or transmit user health inputs.
-- **Version Compatibility:** Keep `scikit-learn==1.8.0`, `joblib==1.5.3`, `pandas`, and `numpy` aligned with the training environment.
-
----
-
-## 11. License
-
-Released under the [MIT License](LICENSE).
+- Viva Q&A and research limitations: [docs/VIVA_AND_RESEARCH_NOTES.md](docs/VIVA_AND_RESEARCH_NOTES.md)
+- Released under the [MIT License](LICENSE).
