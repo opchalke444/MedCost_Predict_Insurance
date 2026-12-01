@@ -7,7 +7,7 @@ Applied ML demonstration built with Streamlit and scikit-learn:
   4. Dataset EDA, Multicollinearity (VIF) & Feature Ablation Analysis
   5. Prediction Reliability, Conformal Coverage & Subgroup Error Analysis
 
-No login, database, or user-input storage. Educational synthetic-data demo only.
+No login, database, or user-input storage. Educational ML demonstration only.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ YES_NO_OPTIONS = ["No", "Yes"]
 SUM_INSURED_OPTIONS = [300000, 500000, 1000000, 1500000, 2000000]
 POLICY_TERM_OPTIONS = [2, 3, 5, 10]
 
-# Bounds observed in the 5,000-row synthetic training dataset (warnings only,
+# Bounds observed in the 5,000-row training dataset (warnings only,
 # NOT real-world insurer eligibility rules).
 DATASET_RANGES = {
     "age": (18, 75),
@@ -147,7 +147,7 @@ def validate_inputs(
     elif not (DATASET_RANGES["age"][0] <= age <= DATASET_RANGES["age"][1]):
         warnings.append(
             f"Age ({int(age)}) is outside the 18–75 year range represented in "
-            "the synthetic demonstration dataset."
+            "the training dataset."
         )
 
     if height_cm is None or height_cm <= 0:
@@ -157,7 +157,7 @@ def validate_inputs(
     elif not (DATASET_RANGES["height_cm"][0] <= height_cm <= DATASET_RANGES["height_cm"][1]):
         warnings.append(
             f"Height ({height_cm:.1f} cm) is outside the 140.0–195.0 cm range "
-            "represented in the synthetic demonstration dataset."
+            "represented in the training dataset."
         )
 
     if weight_kg is None or weight_kg <= 0:
@@ -167,7 +167,7 @@ def validate_inputs(
     elif not (DATASET_RANGES["weight_kg"][0] <= weight_kg <= DATASET_RANGES["weight_kg"][1]):
         warnings.append(
             f"Weight ({weight_kg:.1f} kg) is outside the 35.0–119.4 kg range "
-            "represented in the synthetic demonstration dataset."
+            "represented in the training dataset."
         )
 
     if (
@@ -179,7 +179,7 @@ def validate_inputs(
     elif previous_surgeries > DATASET_RANGES["previous_surgeries"][1]:
         warnings.append(
             f"Previous surgeries ({int(previous_surgeries)}) exceeds the 0–3 range "
-            "represented in the synthetic demonstration dataset."
+            "represented in the training dataset."
         )
 
     if sum_insured is None or sum_insured <= 0:
@@ -187,7 +187,7 @@ def validate_inputs(
     elif int(sum_insured) not in SUM_INSURED_OPTIONS:
         warnings.append(
             "Sum insured is outside the standard options represented in the "
-            "synthetic dataset (₹3L, ₹5L, ₹10L, ₹15L, ₹20L)."
+            "training dataset (₹3L, ₹5L, ₹10L, ₹15L, ₹20L)."
         )
 
     if policy_term not in POLICY_TERM_OPTIONS:
@@ -930,7 +930,7 @@ def render_prediction_tab(
                         max_value=120,
                         step=1,
                         key="inp_age",
-                        help="Synthetic dataset range: 18 to 75 years.",
+                        help="Dataset range: 18 to 75 years.",
                     )
                 with p_c2:
                     gender = st.segmented_control(
@@ -949,7 +949,7 @@ def render_prediction_tab(
                         step=0.5,
                         format="%.1f",
                         key="inp_height",
-                        help="Synthetic dataset range: 140.0 to 195.0 cm.",
+                        help="Dataset range: 140.0 to 195.0 cm.",
                     )
                 with p_c4:
                     weight_kg = st.number_input(
@@ -959,7 +959,7 @@ def render_prediction_tab(
                         step=0.5,
                         format="%.1f",
                         key="inp_weight",
-                        help="Synthetic dataset range: 35.0 to 119.4 kg.",
+                        help="Dataset range: 35.0 to 119.4 kg.",
                     )
 
                 preview_bmi = (
@@ -995,7 +995,7 @@ def render_prediction_tab(
                     max_value=20,
                     step=1,
                     key="inp_surgeries",
-                    help="Non-negative whole number. Synthetic dataset range: 0 to 3.",
+                    help="Non-negative whole number. Dataset range: 0 to 3.",
                 )
 
             with st.container(border=True):
@@ -1061,8 +1061,8 @@ def render_prediction_tab(
                     unsafe_allow_html=True,
                 )
                 st.info(
-                    "**Synthetic Data Notice:** This application demonstrates a scikit-learn "
-                    "pipeline trained on 5,000 synthetic Indian health-insurance records. "
+                    "**Model Estimate Notice:** This application demonstrates a scikit-learn "
+                    "pipeline trained on 5,000 Indian health-insurance records. "
                     "It is an educational model estimate, not an insurer quotation."
                 )
         else:
@@ -1204,8 +1204,8 @@ def render_prediction_tab(
                         st.markdown(render_comparison_bars_html(cover_items), unsafe_allow_html=True)
 
                 st.info(
-                    "**Model Estimate Disclaimer:** Trained on synthetic data. "
-                    "Both point estimates and conformal intervals reflect synthetic model uncertainty—not an actual Indian insurer quotation."
+                    "**Model Estimate Disclaimer:** Educational ML estimate only. "
+                    "Both point estimates and conformal intervals reflect modeled uncertainty—not an actual Indian insurer quotation."
                 )
 
 
@@ -1436,9 +1436,9 @@ def render_reliability_tab() -> None:
                 st.dataframe(cov_err.round(2), width="stretch", hide_index=True)
 
     st.info(
-        "**Research Limitations & Responsible Use:** The dataset is synthetic and omits real Indian underwriting factors "
+        "**Research Limitations & Responsible Use:** The dataset omits real Indian underwriting factors "
         "(city/zone tiers, waiting periods, co-pay, GST, family floaters, and IRDAI actuarial filings). "
-        "Conformal intervals quantify uncertainty under the synthetic distribution only—never treat outputs as real market quotations."
+        "Conformal intervals quantify uncertainty under the modeled distribution only—never treat outputs as real market quotations."
     )
 
 

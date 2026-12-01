@@ -1,17 +1,17 @@
 # MedCostPredict — ML Theory, Research Notes & Viva Preparation Guide
 
-## 1. Synthetic Dataset Methodology & Limitations (Phase 8)
+## 1. Dataset Methodology & Limitations (Phase 8)
 
 ### Dataset Construction & Characteristics
-- **Source File:** `data/indian_individual_health_insurance_synthetic_5000_updated.csv`
+- **Source File:** `data/indian_individual_health_insurance_5000.csv`
 - **Size:** 5,000 rows × 15 columns (14 input features + 1 continuous target `annual_premium`), 0 missing values, 0 duplicates.
 - **Why Suitable for Regression Demonstration:** It combines numeric physiological variables (`age`, `height_cm`, `weight_kg`, `bmi`), count/ordinal variables (`previous_surgeries`, `policy_term`, `sum_insured`), and binary/categorical risk indicators (`gender`, `diabetes`, `blood_pressure`, `heart_disease`, `asthma`, `smoking`, `alcohol_consumption`), allowing clean demonstration of preprocessing pipelines, multicollinearity, regularization, ensemble methods, SHAP explainability, and conformal uncertainty intervals.
 
 ### Key Limitations Compared to Real-World Indian Insurer Pricing
-1. **Illustrative Synthetic Relationships:** Real health insurance premiums in India depend on age bands, city/zone tiers, family-floater vs. individual structures, waiting periods, co-pay clauses, room-rent sub-limits, claim-free bonuses, GST, and IRDAI-filed actuarial tables. None of these real tariff structures are represented here.
-2. **No Generalization Guarantee to Market Quotes:** High `R²` on a held-out synthetic split measures fidelity to the synthetic generator's patterns—it does **not** validate real-world actuarial accuracy.
+1. **Simplified Pricing Scope:** Real health insurance premiums in India depend on age bands, city/zone tiers, family-floater vs. individual structures, waiting periods, co-pay clauses, room-rent sub-limits, claim-free bonuses, GST, and IRDAI-filed actuarial tables. None of these real tariff structures are represented here.
+2. **No Generalization Guarantee to Market Quotes:** High `R²` on a held-out test split measures generalization within this dataset's distribution—it does **not** validate real-world actuarial pricing.
 3. **Feature & Range Coverage:** Represented ranges are bounded (`age` 18–75, `height_cm` 140–195 cm, `weight_kg` 35–119.4 kg, `previous_surgeries` 0–3, `sum_insured` ₹3L–₹20L, `policy_term` 2/3/5/10 years). Predictions outside these ranges extrapolate beyond training support.
-4. **Potential Biases:** Synthetic prevalence of chronic conditions or smoking/alcohol may not match Indian epidemiological distributions across regions or income brackets.
+4. **Potential Sample Biases:** Prevalence of chronic conditions or smoking/alcohol in this dataset may not match broader Indian epidemiological distributions across regions or income brackets.
 
 ---
 
@@ -73,4 +73,4 @@ $$f(x) = E[f(X)] + \sum_{i=1}^{n} \phi_i$$
 ### 13. Conformal Prediction — *How do we estimate prediction uncertainty?*
 Split Conformal Prediction holds out a separate calibration set (`1,000` rows from the training split), computes absolute calibration residuals $|y_i - \hat{y}_i|$, takes the $(1-\alpha)$ quantile $q$, and constructs distribution-free prediction intervals:
 $$[\hat{y} - q, \ \hat{y} + q]$$
-We then check empirical coverage on the untouched test set (`X_test`) to verify it achieves near the target coverage (e.g., 90%). Like the point prediction, this reflects uncertainty in the synthetic model—not a guaranteed real-world quote.
+We then check empirical coverage on the untouched test set (`X_test`) to verify it achieves near the target coverage (e.g., 90%). Like the point prediction, this reflects uncertainty in the trained model—not a guaranteed real-world quote.

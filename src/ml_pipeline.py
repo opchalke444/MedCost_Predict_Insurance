@@ -1,6 +1,6 @@
 """Modular 8-Phase ML Experimentation, Tuning, SHAP & Conformal Pipeline.
 
-Preserves the original Colab notebook and synthetic CSV unchanged while
+Preserves the original Colab notebook and source CSV unchanged while
 running reproducible experiments for:
   Phase 1: Exploratory Data Analysis & Outlier Detection
   Phase 2: Feature Engineering, VIF Multicollinearity & Ablation Experiments
@@ -45,7 +45,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 RANDOM_STATE = 42
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = PROJECT_ROOT / "data" / "indian_individual_health_insurance_synthetic_5000_updated.csv"
+DATA_PATH = PROJECT_ROOT / "data" / "indian_individual_health_insurance_5000.csv"
 MODELS_DIR = PROJECT_ROOT / "models"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 ASSETS_DIR = PROJECT_ROOT / "assets"

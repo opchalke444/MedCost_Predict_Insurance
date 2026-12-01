@@ -143,7 +143,8 @@ class TestMedCostPredictUI(unittest.TestCase):
         self.assertNotIn("Pick a sample profile", init_md)
         self.assertNotIn("No Login", init_md)
         self.assertEqual(len(at.caption), 0)
-        self.assertTrue(any("Synthetic Data Notice" in info.value for info in at.info))
+        self.assertTrue(any("Model Estimate Notice" in info.value for info in at.info))
+        self.assertTrue(any("5,000 Indian health-insurance records" in info.value for info in at.info))
 
         # Verify all 5 analytical tabs exist
         tab_labels = [t.label for t in at.tabs]

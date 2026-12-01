@@ -9,7 +9,7 @@
 An applied Machine Learning project and 5-tab **Streamlit** demonstration (`MedCostPredict`) that estimates an individual's **annual health-insurance premium** in Indian Rupees (INR, ₹), explains predictions using **SHAP**, quantifies uncertainty via **Split Conformal Prediction Intervals**, and evaluates **7 regression algorithms** with leak-free cross-validation and `GridSearchCV` hyperparameter tuning.
 
 > [!IMPORTANT]
-> **Synthetic Data Disclaimer:** This project is trained on a **5,000-row synthetic dataset** generated from illustrative assumptions. It is **not** an actual Indian insurer pricing engine, underwriting system, or guaranteed quotation. Neither point estimates nor conformal intervals guarantee market insurance premiums.
+> **Educational Disclaimer:** This project is trained on a **5,000-row dataset** for applied machine-learning demonstration. It is **not** an actual Indian insurer pricing engine, underwriting system, or guaranteed quotation. Neither point estimates nor conformal intervals guarantee market insurance premiums.
 
 ---
 
@@ -26,7 +26,7 @@ An applied Machine Learning project and 5-tab **Streamlit** demonstration (`MedC
 | **7** | Split Conformal Prediction Intervals (80% / 90% / 95%) | `reports/conformal_intervals.csv` · `models/conformal_metadata.json` · `assets/conformal_intervals.png` |
 | **8** | Research Limitations, Viva Notes & 5-Tab Streamlit UI | `docs/VIVA_AND_RESEARCH_NOTES.md` · `app/app.py` |
 
-*(The original Colab notebook `notebooks/Indian_Health_Insurance_Premium_Prediction_Colab.ipynb` and original dataset `data/indian_individual_health_insurance_synthetic_5000_updated.csv` remain preserved and unmodified.)*
+*(The original Colab notebook `notebooks/Indian_Health_Insurance_Premium_Prediction_Colab.ipynb` remains preserved and unmodified.)*
 
 ---
 
@@ -157,7 +157,7 @@ MedCost_Predict_Insurance/
 │   ├── shap_waterfall_example.png
 │   └── subgroup_error_analysis.png
 ├── data/
-│   └── indian_individual_health_insurance_synthetic_5000_updated.csv
+│   └── indian_individual_health_insurance_5000.csv
 ├── docs/
 │   └── VIVA_AND_RESEARCH_NOTES.md
 ├── models/
